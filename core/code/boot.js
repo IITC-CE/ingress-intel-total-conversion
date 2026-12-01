@@ -347,6 +347,8 @@ try {
   '@include_raw:external/taphold.js@';
   // eslint-disable-next-line
   '@include_raw:external/jquery.qrcode.min.js@';
+  // eslint-disable-next-line
+  '@include_raw:external/Sortable-1.15.7.min.js@';
 } catch (e) {
   log.error("External's js loading failed");
   throw e;
