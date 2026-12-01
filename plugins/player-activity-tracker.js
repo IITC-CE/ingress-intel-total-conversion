@@ -567,17 +567,19 @@ window.plugin.playerTracker.drawData = function () {
       el('div', { className: 'plugin-player-tracker-popup-line' }, 'at ', window.plugin.playerTracker.portalLink(last))
     );
 
-    // the latest locations, or in the detailed view the latest actions, the newest first; an event an extension
+    // the latest actions, or in the compact view the previous locations, the newest first; an event an extension
     // of the plugin stored without its messages shows as its portal
-    const rows = detailed
-      ? playerData.events.flatMap((ev) => (ev.actions?.length ? ev.actions : [{ time: ev.time, event: ev }])).sort((a, b) => b.time - a.time)
-      : playerData.events.map((ev) => ({ time: ev.time, event: ev })).reverse();
-    if (rows.length >= (detailed ? 1 : 2)) {
+    const rows = (
+      detailed
+        ? playerData.events.flatMap((ev) => (ev.actions?.length ? ev.actions : ev))
+        : playerData.events.slice(-window.PLAYER_TRACKER_MAX_DISPLAY_EVENTS, -1)
+    ).sort((a, b) => b.time - a.time);
+    if (rows.length > 0) {
       const table = el('table', { className: 'plugin-player-tracker-events' });
       for (const row of rows.slice(0, window.PLAYER_TRACKER_MAX_DISPLAY_EVENTS)) {
         const what = row.markup
           ? window.plugin.playerTracker.actionElement(row.markup)
-          : el('div', { className: 'plugin-player-tracker-popup-line' }, window.plugin.playerTracker.portalLink(row.event));
+          : el('div', { className: 'plugin-player-tracker-popup-line' }, window.plugin.playerTracker.portalLink(row));
         table.append(el('tr', {}, el('td', { className: 'time' }, window.plugin.playerTracker.timeElement(row.time)), el('td', { className: 'entry' }, what)));
       }
       popup.append(table);
