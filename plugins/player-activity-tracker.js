@@ -636,17 +636,21 @@ window.plugin.playerTracker.getDrawnTracesByTeam = function (team) {
 };
 
 /**
- * Creates a link that selects the portal of an event, and zooms to it on a double click
+ * Creates a link that selects the portal of an event, and zooms to it on a double click; in the colour of the
+ * faction that held the portal then, as the data or the newest message of the event names it
  *
- * @param {Object} data - The event, or anything with its latlngs, name and address
+ * @param {Object} data - The event, or anything with its latlngs, name, address and team
  * @returns {HTMLElement} The link
  */
 window.plugin.playerTracker.portalLink = (data) => {
   const position = data.latlngs[0];
   const name = IITC.comm.getChatPortalName(data);
+  // the portal the player was at comes first in a message
+  const team = data.team ?? data.actions?.at(-1)?.markup.find(([type]) => type === 'PORTAL')?.[1].team;
   return IITC.utils.createElement(
     'a',
     {
+      className: team ? window.TEAM_TO_CSS[IITC.utils.getTeamId(team)] : '',
       title: name,
       href: IITC.portal.display.makePermalink(position),
       onclick: (event) => {
@@ -680,10 +684,8 @@ window.plugin.playerTracker.actionElement = (markup) => {
   const line = el('div', { className: 'plugin-player-tracker-popup-line plugin-player-tracker-popup-action' });
   for (const [type, data] of shown) {
     if (type === 'PORTAL') {
-      const portal = { latlngs: [[data.latE6 / 1e6, data.lngE6 / 1e6]], name: data.name, address: data.address };
-      const link = window.plugin.playerTracker.portalLink(portal);
-      link.classList.add(window.TEAM_TO_CSS[IITC.utils.getTeamId(data.team)]);
-      line.append(link);
+      const portal = { latlngs: [[data.latE6 / 1e6, data.lngE6 / 1e6]], name: data.name, address: data.address, team: data.team };
+      line.append(window.plugin.playerTracker.portalLink(portal));
     } else {
       // in a span, as the line would drop the spaces at the ends of a bare text
       line.append(el('span', {}, data.plain ?? ''));
