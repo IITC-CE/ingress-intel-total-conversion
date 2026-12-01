@@ -5,7 +5,7 @@
 // @description    View missions. Marking progress on waypoints/missions basis. Showing mission paths on the map.
 
 /* exported setup, changelog --eslint */
-/* global IITC, L -- eslint */
+/* global IITC, L, Sortable -- eslint */
 
 var changelog = [
   {
@@ -229,7 +229,7 @@ window.plugin.missions = {
           content.parentNode.removeChild(content);
           delete this.tabHeaders[id];
           delete this.tabMarkers[id];
-          $(this.tabs).tabs('refresh').find('.ui-tabs-nav').sortable('refresh');
+          $(this.tabs).tabs('refresh');
         }.bind(this),
         false
       );
@@ -238,7 +238,6 @@ window.plugin.missions = {
       content.id = 'mission_pane_' + id;
       var tabs = $(this.tabs);
       tabs.tabs('refresh');
-      tabs.find('.ui-tabs-nav').sortable('refresh');
       tabs.tabs('option', 'active', -1);
       if (IITC.utils.isSmartphone()) {
         window.show('plugin-missions');
@@ -1274,23 +1273,22 @@ window.plugin.missions = {
       this.tabHeaders = {};
       this.tabMarkers = {};
 
-      $(this.tabs)
-        .tabs({
-          activate: function (event, ui) {
-            if (!ui.newTab) return;
+      $(this.tabs).tabs({
+        activate: function (event, ui) {
+          if (!ui.newTab) return;
 
-            var header = $(ui.newTab)[0];
-            var id = header.dataset['mission_id'];
-            this.highlightMissionLayers(this.tabMarkers[id]);
-          }.bind(this),
-        })
-        .find('.ui-tabs-nav')
-        .sortable({
-          axis: 'x',
-          stop: function () {
-            $(this.tabs).tabs('refresh');
-          },
-        });
+          var header = $(ui.newTab)[0];
+          var id = header.dataset['mission_id'];
+          this.highlightMissionLayers(this.tabMarkers[id]);
+        }.bind(this),
+      });
+      // the tabs are put in order by dragging, after a press of a while, so that the bar still scrolls
+      new Sortable(this.tabBar, {
+        direction: 'horizontal',
+        delay: 200,
+        delayOnTouchOnly: true,
+        onEnd: () => $(this.tabs).tabs('refresh'),
+      });
 
       window.app.addPane('plugin-missions', 'Missions', 'route');
       window.addHook('paneChanged', this.onPaneChanged.bind(this));

@@ -5,7 +5,7 @@
 // @description    Save your favorite Maps and Portals and move the intel map with a click. Works with sync. Supports Multi-Project-Extension
 
 /* exported setup, changelog --eslint */
-/* global IITC, L -- eslint */
+/* global IITC, L, Sortable -- eslint */
 
 var changelog = [
   {
@@ -189,7 +189,7 @@ window.plugin.bookmarks.refreshBkmrks = function () {
   window.plugin.bookmarks.loadList('portals');
 
   window.plugin.bookmarks.updateStarPortal();
-  window.plugin.bookmarks.jquerySortableScript();
+  window.plugin.bookmarks.makeListsSortable();
   // the options page lists the folders
   IITC.options.refresh('bookmarks');
 };
@@ -756,32 +756,49 @@ window.plugin.bookmarks.sortBookmark = function (typeList) {
   console.log('BOOKMARKS: sorted bookmark (portal/map)');
 };
 
-window.plugin.bookmarks.jquerySortableScript = function () {
-  $('.bookmarkList > ul').sortable({
-    items: 'li.bookmarkFolder:not(.othersBookmarks)',
-    handle: '.bookmarksAnchor',
-    placeholder: 'sortable-placeholder',
-    helper: 'clone', // fix accidental click in firefox
-    forcePlaceholderSize: true,
-    update: function (event, ui) {
-      var typeList = ui.item.parent().parent('.bookmarkList').attr('id');
-      window.plugin.bookmarks.sortFolder(typeList);
-    },
-  });
+// the sortable lists of the folders drawn last
+let sortables = [];
 
-  $('.bookmarkList ul li ul').sortable({
-    items: 'li.bkmrk',
-    connectWith: '.bookmarkList ul ul',
-    handle: '.bookmarksLink',
-    placeholder: 'sortable-placeholder',
-    helper: 'clone', // fix accidental click in firefox
-    forcePlaceholderSize: true,
-    update: function (event, ui) {
-      var typeList = ui.item.parent().parent().parent().parent('.bookmarkList').attr('id');
-      window.plugin.bookmarks.sortBookmark(typeList);
-    },
-  });
+/**
+ * Lets the folders, and the bookmarks within and between them, be put in order by dragging
+ */
+window.plugin.bookmarks.makeListsSortable = function () {
+  for (const sortable of sortables) sortable.destroy();
+  sortables = [];
+  // on a touch screen an item is pressed for a while before it moves, so that the list still scrolls
+  const options = { ghostClass: 'sortable-placeholder', animation: 100, delay: 200, delayOnTouchOnly: true };
+
+  for (const list of document.querySelectorAll('.bookmarkList')) {
+    const folders = list.querySelector(':scope > ul');
+    sortables.push(
+      new Sortable(folders, {
+        ...options,
+        draggable: 'li.bookmarkFolder:not(.othersBookmarks)',
+        handle: '.bookmarksAnchor',
+        onUpdate: () => window.plugin.bookmarks.sortFolder(list.id),
+      })
+    );
+
+    for (const bookmarks of folders.querySelectorAll(':scope > li > ul')) {
+      sortables.push(
+        new Sortable(bookmarks, {
+          ...options,
+          group: list.id,
+          draggable: 'li.bkmrk',
+          handle: '.bookmarksLink',
+          onEnd: (evt) => {
+            if (evt.from !== evt.to || evt.oldIndex !== evt.newIndex) window.plugin.bookmarks.sortBookmark(list.id);
+          },
+        })
+      );
+    }
+  }
 };
+
+/**
+ * @deprecated use `window.plugin.bookmarks.makeListsSortable` instead
+ */
+window.plugin.bookmarks.jquerySortableScript = window.plugin.bookmarks.makeListsSortable;
 
 /** ************************************************************************************************************************************************************/
 /** OPTIONS ****************************************************************************************************************************************************/
@@ -1634,7 +1651,7 @@ var setup = function () {
 
   window.plugin.bookmarks.loadList('maps');
   window.plugin.bookmarks.loadList('portals');
-  window.plugin.bookmarks.jquerySortableScript();
+  window.plugin.bookmarks.makeListsSortable();
 
   if (window.plugin.bookmarks.statusBox['show'] === 0) {
     window.plugin.bookmarks.switchStatusBkmrksBox(0);
