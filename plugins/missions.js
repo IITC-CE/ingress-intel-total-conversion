@@ -1274,17 +1274,17 @@ window.plugin.missions = {
       this.tabMarkers = {};
 
       $(this.tabs).tabs({
-        activate: function (event, ui) {
+        activate: (event, ui) => {
           if (!ui.newTab) return;
 
-          var header = $(ui.newTab)[0];
-          var id = header.dataset['mission_id'];
+          const id = ui.newTab[0].dataset.mission_id;
           this.highlightMissionLayers(this.tabMarkers[id]);
-        }.bind(this),
+        },
       });
       // the tabs are put in order by dragging, after a press of a while, so that the bar still scrolls
       new Sortable(this.tabBar, {
         direction: 'horizontal',
+        animation: 100,
         delay: 200,
         delayOnTouchOnly: true,
         onEnd: () => $(this.tabs).tabs('refresh'),
