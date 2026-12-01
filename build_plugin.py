@@ -137,11 +137,17 @@ var log = ulog('{.stem}');
 """.format(filename, filename, content=readtext(filename))
 
 
-def bundle_code(_, path=None):
-    files = (path / 'code').glob('*.js')
+def code_files(code_dir):
+    """Files of the core code in the order they run."""
+    files = code_dir.glob('*.js')
     # polyfills go first: other files may call what they provide while loading
     files = sorted(files, key=lambda file: (file.name != 'utils_polyfills.js', file))
-    return '\n'.join(map(wrap_iife, files))
+    # compat layers go last: they replace APIs of the libraries that boot.js loads
+    return [*files, *sorted((code_dir / 'compat').glob('*.js'))]
+
+
+def bundle_code(_, path=None):
+    return '\n'.join(map(wrap_iife, code_files(path / 'code')))
 
 
 def imgrepl(match, path=None):
@@ -165,7 +171,9 @@ def prepare_css(sources: Iterable[Path], deps_list=None):
     include_pattern = re.compile(r'@include_css:([\w./-]+)@')
     sources = tuple(sources)
     for source in sources:
-        include_root = source.parent.parent if source.parent.name == 'code' else source.parent
+        # files of core/code and of its compat folder include from core/
+        code_dir = source.parent.parent if source.parent.name == 'compat' else source.parent
+        include_root = code_dir.parent if code_dir.name == 'code' else source.parent
         for include in include_pattern.findall(source.read_text(encoding='utf-8-sig')):
             filename = (include_root / include).resolve()
             if not filename.is_file():
@@ -337,7 +345,7 @@ def process_file(source, out_dir, dist_path=None, deps_list=None):
 def plugin_build(source, out_dir, deps_list=None):
     """Build single plugin, with timestamps generated for this build."""
     settings.generate_timestamps()
-    source_files = [source, *sorted((source.parent / 'code').glob('*.js'))]
+    source_files = [source, *code_files(source.parent / 'code')]
     prepare_css(source_files, deps_list=deps_list)
     try:
         process_file(source, out_dir, deps_list=deps_list)

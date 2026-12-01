@@ -54,7 +54,7 @@ def iitc_build(source, outdir, deps_list=None):
 
     iitc_script = 'core/total-conversion-build.js'
     plugin_files = sorted(source.joinpath('plugins').glob('*.js'))
-    css_sources = [source / iitc_script, *sorted((source / 'core' / 'code').glob('*.js')), *plugin_files]
+    css_sources = [source / iitc_script, *build_plugin.code_files(source / 'core' / 'code'), *plugin_files]
     build_plugin.prepare_css(css_sources, deps_list=deps_list)
     try:
         build_plugin.process_file(source / iitc_script, outdir, deps_list=deps_list)
