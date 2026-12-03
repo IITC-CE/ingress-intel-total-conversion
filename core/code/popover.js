@@ -232,7 +232,13 @@ const schedule = (armed, delay) => {
 
 const hoverDelay = () => (Date.now() - closedAt < CHAIN ? 0 : DELAY);
 
-// Opens the popover of an element after the delay, as the pointer resting on it does
+/**
+ * Opens the popover of an element after the delay, as the pointer resting on it does
+ *
+ * @alias IITC.popover._showSoon
+ * @private
+ * @param {Element} element - Element the popover belongs to
+ */
 const showSoon = (element) => {
   if (state?.trigger === element) {
     takeTitle(state);
@@ -243,7 +249,14 @@ const showSoon = (element) => {
   if (!state.shown && !state.timer) schedule(state, hoverDelay());
 };
 
-// Shows content that a jQuery tooltip content function hands to its callback
+/**
+ * Shows content that a jQuery tooltip content function hands to its callback
+ *
+ * @alias IITC.popover._answer
+ * @private
+ * @param {Element} element - Element the popover belongs to
+ * @param {string} html - Content of the popover
+ */
 const answer = (element, html) => {
   const armed = state;
   if (armed?.trigger !== element) return;
@@ -367,37 +380,6 @@ const close = (element) => {
   hide();
 };
 
-IITC.popover = { setup, bind, unbind, close };
+IITC.popover = { setup, bind, unbind, close, _showSoon: showSoon, _answer: answer };
 
 IITC.registerLegacyAliases(IITC.popover, { setupTooltips: 'setup' });
-
-/**
- * Keeps the `$.fn.tooltip` calls of plugins working. Options other than `content`, `tooltipClass` and `disabled`
- * are ignored. A `content` function gets the element as `this`, and returns the HTML or hands it to its callback.
- *
- * @alias IITC.popover~tooltip
- * @private
- * @deprecated use {@link IITC.popover}
- * @param {Object|string} [arg] - Options, or the name of a method
- * @returns {jQuery} The same jQuery collection
- */
-$.fn.tooltip = function (arg) {
-  return this.each((index, element) => {
-    if (typeof arg === 'string') {
-      // after the delay, as plugins call it from their own mouseenter
-      if (arg === 'open') showSoon(element);
-      else if (arg === 'close') close(element);
-      else if (arg === 'destroy') unbind(element);
-      else if (arg === 'enable') bind(element, { disabled: false });
-      else if (arg === 'disable') bind(element, { disabled: true });
-      return;
-    }
-    const { content, tooltipClass, disabled } = arg ?? {};
-    const options = {};
-    if (typeof content === 'function') options.html = (target) => content.call(target, (html) => answer(target, html));
-    else if (content !== undefined) options.html = content;
-    if (tooltipClass !== undefined) options.className = tooltipClass;
-    if (disabled !== undefined) options.disabled = disabled;
-    bind(element, options);
-  });
-};

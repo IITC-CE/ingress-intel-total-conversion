@@ -9,9 +9,9 @@
   https://code.jquery.com/jquery-migrate-4.0.2.js
 
 * https://jqueryui.com/
-  1.12.1
-  jquer-ui-1.12.1.min.js: http://code.jquery.com/ui/1.12.1/jquery-ui.min.js
-  jquer-ui-1.12.1-resizable.css: https://github.com/jquery/jquery-ui/blob/1.12.1/themes/base/resizable.css
+  1.14.2
+  jquery-ui-1.14.2.min.js: https://code.jquery.com/ui/1.14.2/jquery-ui.min.js
+  jquery-ui-1.14.2-resizable.css: https://github.com/jquery/jquery-ui/blob/1.14.2/themes/base/resizable.css
 
 
 * https://github.com/jeromeetienne/jquery-qrcode
@@ -47,6 +47,10 @@
 
 
 ### Other:
+
+* https://github.com/SortableJS/Sortable
+  1.15.7
+  Sortable-1.15.7.min.js: https://registry.npmjs.org/sortablejs/-/sortablejs-1.15.7.tgz (package/Sortable.min.js)
 
 * https://github.com/bryanwoods/autolink-js
   1.0.2-4-g1418049

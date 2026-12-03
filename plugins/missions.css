@@ -11,6 +11,10 @@
 .plugin-mission-pane > button {
 	padding: 0.3em 2em;
 }
+/* the dragged tab stays as the empty place it will drop at */
+.plugin-mission-pane .sortable-ghost > * {
+	visibility: hidden;
+}
 
 .plugin-mission-summary {
 	padding: 5px;
