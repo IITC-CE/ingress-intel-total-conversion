@@ -386,11 +386,12 @@ const escapeJS = function (str) {
  *
  * @memberof IITC.utils
  * @function escapeHtml
- * @param {string} str - The string to escape.
+ * @param {*} str - The string to escape; any other value is escaped as its string, as `String(str)` gives it.
  * @param {string[]} [allowedTags] - Optional array of allowed HTML tags that should not be escaped.
  * @returns {string} The escaped string.
  */
 const escapeHtml = function (str, allowedTags = []) {
+  const text = String(str);
   const escapeMap = {
     '&': '&amp;',
     '<': '&lt;',
@@ -400,14 +401,14 @@ const escapeHtml = function (str, allowedTags = []) {
   };
 
   if (allowedTags.length === 0) {
-    return str.replace(/[&<>"']/g, (char) => escapeMap[char]);
+    return text.replace(/[&<>"']/g, (char) => escapeMap[char]);
   }
 
   // Create pattern for allowed tags (opening with optional class attribute, closing, and self-closing)
   const allowedTagsPattern = new RegExp(`^<\\/?(?:${allowedTags.join('|')})(?:\\s+class="[^"]*")?>$`);
 
   // Split text by all HTML tags to process each part individually
-  const parts = str.split(/(<[^>]*>)/g);
+  const parts = text.split(/(<[^>]*>)/g);
 
   return parts
     .map((part) => {
