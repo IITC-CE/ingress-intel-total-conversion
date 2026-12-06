@@ -151,7 +151,7 @@ IITC.redeem.formatLong = function (data) {
 IITC.redeem.formatShort = function (data) {
   let awards = [];
   if (data.other) {
-    awards = data.other.map(window.escapeHtmlSpecialChars);
+    awards = data.other.map((item) => window.escapeHtmlSpecialChars(item));
   }
 
   if (0 < data.xm) awards.push(window.escapeHtmlSpecialChars(data.xm) + ' XM');

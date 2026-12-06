@@ -133,8 +133,9 @@ describe('passcode redeeming', () => {
   });
 
   describe('formatPasscodeShort', () => {
-    it('gives XM, AP and the items in one line, with the short names and levels', () => {
+    it('gives the other rewards, XM, AP and the items in one line, with the short names and levels', () => {
       const html = window.formatPasscodeShort({
+        other: ['A <b>'],
         xm: '1000',
         ap: '500',
         inventory: [
@@ -154,6 +155,7 @@ describe('passcode redeeming', () => {
       expect(html).to.equal(
         '<p class="redeemReward">' +
           [
+            'A &lt;b&gt;',
             '1000 XM',
             '500 AP',
             `2&nbsp;<span class="itemlevel" style="color:${COLORS_LVL[8]}">R8</span>`,
