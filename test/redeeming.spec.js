@@ -186,6 +186,17 @@ describe('passcode redeeming', () => {
         delete shortNames['mystery item'];
       }
     });
+
+    it('builds the HTML with the templates a plugin puts in place', () => {
+      const { shortTemplate, levelTemplate } = IITC.redeem;
+      try {
+        IITC.redeem.shortTemplate = '<div>{items}</div>';
+        IITC.redeem.levelTemplate = '<b>{label}</b>';
+        expect(window.formatPasscodeShort({ inventory: [{ name: 'Resonator', awards: [{ level: 8, count: 1 }] }] })).to.equal('<div><b>R8</b></div>');
+      } finally {
+        Object.assign(IITC.redeem, { shortTemplate, levelTemplate });
+      }
+    });
   });
 
   describe('response', () => {
@@ -264,9 +275,11 @@ describe('passcode redeeming', () => {
       expect(postAjax.firstCall.args[1]).to.deep.equal({ passcode: 'code1' });
     });
 
-    it('sends nothing on another key or with no passcode', () => {
+    it('sends nothing on another key, on the Enter that confirms an IME composition or with no passcode', () => {
       input.value = 'code1';
       pressKey(input, 'a');
+      // as Safari sends it, after compositionend
+      input.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }));
       input.value = '\u200b';
       pressKey(input, 'Enter');
 
