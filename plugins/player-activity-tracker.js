@@ -562,28 +562,19 @@ window.plugin.playerTracker.drawData = function () {
       header.append(level);
     }
 
-    popup.append(
-      el('div', {}, 'Last seen ', el('b', {}, window.plugin.playerTracker.timeElement(last.time))),
-      el('div', { className: 'plugin-player-tracker-popup-line' }, 'at ', window.plugin.playerTracker.portalLink(last))
-    );
-
-    // the latest actions, or in the compact view the previous locations, the newest first; an event an extension
+    // the latest actions, or in the compact view the latest locations, the newest first; an event an extension
     // of the plugin stored without its messages shows as its portal
     const rows = (
-      detailed
-        ? playerData.events.flatMap((ev) => (ev.actions?.length ? ev.actions : ev))
-        : playerData.events.slice(-window.PLAYER_TRACKER_MAX_DISPLAY_EVENTS, -1)
+      detailed ? playerData.events.flatMap((ev) => (ev.actions?.length ? ev.actions : ev)) : playerData.events.slice(-window.PLAYER_TRACKER_MAX_DISPLAY_EVENTS)
     ).sort((a, b) => b.time - a.time);
-    if (rows.length > 0) {
-      const table = el('table', { className: 'plugin-player-tracker-events' });
-      for (const row of rows.slice(0, window.PLAYER_TRACKER_MAX_DISPLAY_EVENTS)) {
-        const what = row.markup
-          ? window.plugin.playerTracker.actionElement(row.markup)
-          : el('div', { className: 'plugin-player-tracker-popup-line' }, window.plugin.playerTracker.portalLink(row));
-        table.append(el('tr', {}, el('td', { className: 'time' }, window.plugin.playerTracker.timeElement(row.time)), el('td', { className: 'entry' }, what)));
-      }
-      popup.append(table);
+    const table = el('table', { className: 'plugin-player-tracker-events' });
+    for (const row of rows.slice(0, window.PLAYER_TRACKER_MAX_DISPLAY_EVENTS)) {
+      const what = row.markup
+        ? window.plugin.playerTracker.actionElement(row.markup)
+        : el('div', { className: 'plugin-player-tracker-popup-line' }, window.plugin.playerTracker.portalLink(row));
+      table.append(el('tr', {}, el('td', { className: 'time' }, window.plugin.playerTracker.timeElement(row.time)), el('td', { className: 'entry' }, what)));
     }
+    popup.append(table);
 
     // marker opacity
     var relOpacity = 1 - (now - last.time) / window.PLAYER_TRACKER_MAX_TIME;
