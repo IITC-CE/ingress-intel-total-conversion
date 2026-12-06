@@ -9,6 +9,7 @@ await import('../core/code/utils.js');
 await import('../core/code/options.js');
 await import('../core/code/options_general.js');
 await import('../core/code/redeeming.js');
+await import('../core/code/_deprecated.js');
 
 const { COLORS_LVL } = window;
 
@@ -34,23 +35,62 @@ const replaced = [
 describe('passcode redeeming', () => {
   let found;
   let dialog;
+  let input;
+  let postAjax;
+
+  // the server answers the passcode typed in the field, which the agent has cleared by then
+  const respond = (data) => {
+    input.value = 'code1';
+    pressKey(input, 'Enter');
+    input.value = '';
+    const request = postAjax.lastCall;
+    request.args[2](data, 'success', request.returnValue);
+  };
 
   before(() => {
     found = replaced.flatMap(([owner, names]) => names.map((name) => [owner, name, Object.hasOwn(owner, name), owner[name]]));
   });
 
+  // a new field set up for each test, as plugins that move the field set it up again
   beforeEach(() => {
     localStorage.clear();
     dialog = window.dialog = sinon.stub().callsFake(() => $('<div>'));
+    postAjax = window.postAjax = sinon.stub().callsFake(() => ({}));
+    document.body.insertAdjacentHTML('beforeend', '<input id="redeem" type="text">');
+    input = document.getElementById('redeem');
+    window.setupRedeem();
   });
 
   afterEach(() => {
+    input.remove();
     sinon.restore();
     for (const [owner, name, own, value] of found) {
       if (own) owner[name] = value;
       else delete owner[name];
     }
     localStorage.clear();
+  });
+
+  it('keeps the legacy globals as aliases of IITC.redeem', () => {
+    const aliases = {
+      REDEEM_SHORT_NAMES: 'shortNames',
+      REDEEM_STATUSES: 'statuses',
+      formatPasscodeLong: 'formatLong',
+      formatPasscodeShort: 'formatShort',
+      setupRedeem: 'setup',
+    };
+    for (const [legacy, name] of Object.entries(aliases)) {
+      expect(IITC.redeem[name], name).to.exist;
+      expect(window[legacy], legacy).to.equal(IITC.redeem[name]);
+    }
+  });
+
+  it('keeps handleRedeemResponse, which takes the passcode from the request', () => {
+    window.handleRedeemResponse({ rewards: { xm: '1000' } }, 'success', { passcode: 'code2' });
+
+    expect(dialog.calledOnce).to.be.true;
+    expect(dialog.firstCall.args[0].title).to.equal('Passcode: code2');
+    expect(dialog.firstCall.args[0].html).to.equal(window.formatPasscodeLong({ xm: '1000' }));
   });
 
   describe('formatPasscodeLong', () => {
@@ -146,9 +186,8 @@ describe('passcode redeeming', () => {
     });
   });
 
-  describe('handleRedeemResponse', () => {
+  describe('response', () => {
     const rewards = { xm: '1000', inventory: [{ name: 'Resonator', awards: [{ level: 8, count: 2 }] }] };
-    const respond = (data) => window.handleRedeemResponse(data, 'success', { passcode: 'code1' });
 
     it('shows the error the server returned, whatever else came with it', () => {
       respond({ error: 'Invalid passcode.', rewards });
@@ -213,22 +252,7 @@ describe('passcode redeeming', () => {
     });
   });
 
-  describe('setupRedeem', () => {
-    let input;
-    let postAjax;
-
-    // a new field set up for each test, as plugins that move the field set it up again
-    beforeEach(() => {
-      document.body.insertAdjacentHTML('beforeend', '<input id="redeem" type="text">');
-      input = document.getElementById('redeem');
-      postAjax = window.postAjax = sinon.stub().callsFake(() => ({}));
-      window.setupRedeem();
-    });
-
-    afterEach(() => {
-      input.remove();
-    });
-
+  describe('passcode field', () => {
     it('sends the passcode on Enter, without the characters that cannot be printed', () => {
       input.value = 'code\u200b1\t';
       pressKey(input, 'Enter');
@@ -245,18 +269,6 @@ describe('passcode redeeming', () => {
       pressKey(input, 'Enter');
 
       expect(postAjax.called).to.be.false;
-    });
-
-    it('shows the response under the passcode it was sent with', () => {
-      input.value = 'code1';
-      pressKey(input, 'Enter');
-      const [, , onSuccess] = postAjax.firstCall.args;
-      const jqXHR = postAjax.firstCall.returnValue;
-
-      onSuccess({ rewards: { xm: '1000' } }, 'success', jqXHR);
-
-      expect(dialog.calledOnce).to.be.true;
-      expect(dialog.firstCall.args[0].title).to.equal('Passcode: code1');
     });
 
     it('tells why the request failed', () => {

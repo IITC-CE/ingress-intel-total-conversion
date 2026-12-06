@@ -1,18 +1,20 @@
 /* global IITC, log -- eslint */
 
 /**
- * @file This file contains functions related to the handling of passcode redeeming in Ingress.
- * @module redeeming
+ * Passcode redeeming: the passcode field, the request and the dialog with the rewards
+ *
+ * @memberof IITC
+ * @namespace redeem
  */
+IITC.redeem = {};
 
 /**
- * Provides a scale factor for short names of various Ingress items used in passcode rewards.
+ * Short names of the items in the short format of the rewards, by the lowercase item name
  *
- * @constant
- * @name REDEEM_SHORT_NAMES
+ * @memberof IITC.redeem
  * @type {Object}
  */
-window.REDEEM_SHORT_NAMES = {
+IITC.redeem.shortNames = {
   'portal shield': 'S',
   'force amp': 'FA',
   'link amp': 'LA',
@@ -30,11 +32,10 @@ window.REDEEM_SHORT_NAMES = {
 /**
  * HTTP status codes and corresponding messages returned by the redemption API.
  *
- * @constant
- * @name REDEEM_STATUSES
+ * @memberof IITC.redeem
  * @type {Object}
  */
-window.REDEEM_STATUSES = {
+IITC.redeem.statuses = {
   429: 'You have been rate-limited by the server. Wait a bit and try again.',
   500: 'Internal server error',
 };
@@ -42,14 +43,12 @@ window.REDEEM_STATUSES = {
 /**
  * Handles the response from the passcode redeeming API.
  *
- * @function handleRedeemResponse
+ * @alias IITC.redeem._handleResponse
+ * @private
+ * @param {string} passcode - The passcode the response is to
  * @param {Object} data - The data returned by the API.
- * @param {string} textStatus - The status of the response.
- * @param {jqXHR} jqXHR - The jQuery wrapped XMLHttpRequest object.
  */
-window.handleRedeemResponse = function (data, textStatus, jqXHR) {
-  var passcode = jqXHR.passcode;
-
+const handleResponse = function (passcode, data) {
   if (data.error) {
     log.error('Error redeeming passcode "' + passcode + '": ' + data.error);
     window.dialog({
@@ -75,8 +74,8 @@ window.handleRedeemResponse = function (data, textStatus, jqXHR) {
   let format = IITC.options.get('iitc.passcodeFormat');
 
   var formatHandlers = {
-    short: window.formatPasscodeShort,
-    long: window.formatPasscodeLong,
+    short: IITC.redeem.formatShort,
+    long: IITC.redeem.formatLong,
   };
   if (!formatHandlers[format]) format = 'long';
 
@@ -89,7 +88,7 @@ window.handleRedeemResponse = function (data, textStatus, jqXHR) {
     buttons[label.toUpperCase()] = function () {
       $(this).dialog('close');
       IITC.options.set('iitc.passcodeFormat', label);
-      window.handleRedeemResponse(data, textStatus, jqXHR);
+      handleResponse(passcode, data);
     };
   });
 
@@ -101,14 +100,16 @@ window.handleRedeemResponse = function (data, textStatus, jqXHR) {
   });
 };
 
+IITC.redeem._handleResponse = handleResponse;
+
 /**
  * Formats passcode reward data into a long, detailed html string.
  *
- * @function formatPasscodeLong
+ * @memberof IITC.redeem
  * @param {Object} data - The reward data.
  * @returns {string} Formatted string representing the detailed rewards.
  */
-window.formatPasscodeLong = function (data) {
+IITC.redeem.formatLong = function (data) {
   var html = '<p><strong>Passcode confirmed. Acquired items:</strong></p><ul class="redeemReward">';
 
   if (data.other) {
@@ -143,11 +144,11 @@ window.formatPasscodeLong = function (data) {
 /**
  * Formats passcode reward data into a short, concise html string.
  *
- * @function formatPasscodeShort
+ * @memberof IITC.redeem
  * @param {Object} data - The reward data.
  * @returns {string} Formatted string representing the concise rewards.
  */
-window.formatPasscodeShort = function (data) {
+IITC.redeem.formatShort = function (data) {
   let awards = [];
   if (data.other) {
     awards = data.other.map(window.escapeHtmlSpecialChars);
@@ -162,8 +163,8 @@ window.formatPasscodeShort = function (data) {
         var str = '';
         if (item.count > 1) str += item.count + '&nbsp;';
 
-        if (window.REDEEM_SHORT_NAMES[type.name.toLowerCase()]) {
-          var shortName = window.REDEEM_SHORT_NAMES[type.name.toLowerCase()];
+        if (IITC.redeem.shortNames[type.name.toLowerCase()]) {
+          var shortName = IITC.redeem.shortNames[type.name.toLowerCase()];
 
           let l = item.level;
           if (0 < l) {
@@ -193,9 +194,9 @@ window.formatPasscodeShort = function (data) {
 /**
  * Sets up the redeem functionality, binding to UI elements.
  *
- * @function setupRedeem
+ * @memberof IITC.redeem
  */
-window.setupRedeem = function () {
+IITC.redeem.setup = function () {
   $('#redeem').on('keypress', function (e) {
     if (e.which !== 13) return;
 
@@ -203,18 +204,32 @@ window.setupRedeem = function () {
     passcode = passcode.replace(/[^\x20-\x7E]+/g, ''); // removes non-printable characters
     if (!passcode) return;
 
-    var jqXHR = window.postAjax('redeemReward', { passcode: passcode }, window.handleRedeemResponse, function (response) {
-      var extra = '';
-      if (response.status) {
-        extra = (window.REDEEM_STATUSES[response.status] || 'The server indicated an error.') + ' (HTTP ' + response.status + ')';
-      } else {
-        extra = 'No status code was returned.';
+    window.postAjax(
+      'redeemReward',
+      { passcode: passcode },
+      function (data) {
+        handleResponse(passcode, data);
+      },
+      function (response) {
+        var extra = '';
+        if (response.status) {
+          extra = (IITC.redeem.statuses[response.status] || 'The server indicated an error.') + ' (HTTP ' + response.status + ')';
+        } else {
+          extra = 'No status code was returned.';
+        }
+        window.dialog({
+          title: 'Request failed: ' + passcode,
+          html: '<strong>The HTTP request failed.</strong> ' + extra,
+        });
       }
-      window.dialog({
-        title: 'Request failed: ' + passcode,
-        html: '<strong>The HTTP request failed.</strong> ' + extra,
-      });
-    });
-    jqXHR.passcode = passcode;
+    );
   });
 };
+
+IITC.registerLegacyAliases(IITC.redeem, {
+  REDEEM_SHORT_NAMES: 'shortNames',
+  REDEEM_STATUSES: 'statuses',
+  formatPasscodeLong: 'formatLong',
+  formatPasscodeShort: 'formatShort',
+  setupRedeem: 'setup',
+});

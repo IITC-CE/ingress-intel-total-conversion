@@ -325,3 +325,16 @@ window.saveFile = (data, filename, dataType) => IITC.utils.exportFile(data, file
  * @function aboutIITC
  */
 window.aboutIITC = () => IITC.options.open('about');
+
+/**
+ * Handles the response from the passcode redeeming API, the passcode taken from `jqXHR.passcode`
+ *
+ * @deprecated
+ * @function handleRedeemResponse
+ * @param {Object} data - The data returned by the API.
+ * @param {string} textStatus - The status of the response.
+ * @param {jqXHR} jqXHR - The jQuery wrapped XMLHttpRequest object.
+ */
+window.handleRedeemResponse = function (data, textStatus, jqXHR) {
+  IITC.redeem._handleResponse(jqXHR.passcode, data);
+};
