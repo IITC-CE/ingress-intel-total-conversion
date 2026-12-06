@@ -147,7 +147,7 @@ describe('passcode redeeming', () => {
             ],
           },
           { name: 'Portal Shield', awards: [{ level: 0, count: 3 }] },
-          { name: 'Mystery Cube', awards: [{ level: 3, count: 4 }] },
+          { name: 'Mystery <Cube>', awards: [{ level: 3, count: 4 }] },
           { name: 'Mystery Item', awards: [{ count: 1 }] },
         ],
       });
@@ -161,7 +161,7 @@ describe('passcode redeeming', () => {
             `2&nbsp;<span class="itemlevel" style="color:${COLORS_LVL[8]}">R8</span>`,
             `<span class="itemlevel" style="color:${COLORS_LVL[5]}">R5</span>`,
             '3&nbsp;S',
-            `4&nbsp;<span class="itemlevel" style="color:${COLORS_LVL[3]}">L3</span> Mystery Cube`,
+            `4&nbsp;<span class="itemlevel" style="color:${COLORS_LVL[3]}">L3</span> Mystery &lt;Cube&gt;`,
             'Mystery Item',
           ].join(', ') +
           '</p>'
@@ -203,17 +203,17 @@ describe('passcode redeeming', () => {
     const rewards = { xm: '1000', inventory: [{ name: 'Resonator', awards: [{ level: 8, count: 2 }] }] };
 
     it('shows the error the server returned, whatever else came with it', () => {
-      respond({ error: 'Invalid passcode.', rewards });
+      respond({ error: 'Invalid <passcode>.', rewards });
 
       expect(dialog.calledOnce).to.be.true;
-      expect(dialog.firstCall.args[0]).to.deep.equal({ title: 'Error: code1', html: '<strong>Invalid passcode.</strong>' });
+      expect(dialog.firstCall.args[0]).to.deep.equal({ title: 'Error: code1', html: '<strong>Invalid &lt;passcode&gt;.</strong>' });
     });
 
     it('tells about a response without rewards', () => {
       respond({});
 
       expect(dialog.calledOnce).to.be.true;
-      expect(dialog.firstCall.args[0]).to.deep.equal({ title: 'Error: code1', html: '<strong>An unexpected error occured</strong>' });
+      expect(dialog.firstCall.args[0]).to.deep.equal({ title: 'Error: code1', html: '<strong>An unexpected error occurred</strong>' });
     });
 
     it('shows the rewards in the format chosen in the options', () => {

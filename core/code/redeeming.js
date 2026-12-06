@@ -105,7 +105,7 @@ const handleResponse = (passcode, data) => {
     log.error(`Error redeeming passcode "${passcode}": ${data.error}`);
     window.dialog({
       title: `Error: ${passcode}`,
-      html: L.Util.template(IITC.redeem.errorTemplate, { error: data.error }),
+      html: L.Util.template(IITC.redeem.errorTemplate, { error: IITC.utils.escapeHtml(data.error) }),
     });
     return;
   }
@@ -113,7 +113,7 @@ const handleResponse = (passcode, data) => {
     log.error(`Error redeeming passcode "${passcode}": `, data);
     window.dialog({
       title: `Error: ${passcode}`,
-      html: L.Util.template(IITC.redeem.errorTemplate, { error: 'An unexpected error occured' }),
+      html: L.Util.template(IITC.redeem.errorTemplate, { error: 'An unexpected error occurred' }),
     });
     return;
   }
@@ -197,7 +197,7 @@ IITC.redeem.formatShort = function (data) {
       if (shortName) {
         awards.push(count + (formatLevel(award.level, shortName) || shortName));
       } else {
-        awards.push(count + withLevel(formatLevel(award.level, 'L'), type.name));
+        awards.push(count + withLevel(formatLevel(award.level, 'L'), escapeHtml(type.name)));
       }
     }
   }
