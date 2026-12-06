@@ -225,7 +225,8 @@ IITC.redeem.setup = function () {
       { passcode },
       (data) => handleResponse(passcode, data),
       (response) => {
-        const reason = response.status
+        // no response for a request postAjax blocks, as it does once IITC is out of date
+        const reason = response?.status
           ? `${IITC.redeem.statuses[response.status] || 'The server indicated an error.'} (HTTP ${response.status})`
           : 'No status code was returned.';
         window.dialog({

@@ -287,23 +287,25 @@ describe('passcode redeeming', () => {
     });
 
     it('tells why the request failed', () => {
-      const fail = (status) => {
+      const fail = (response) => {
         input.value = 'code1';
         pressKey(input, 'Enter');
-        postAjax.lastCall.args[3]({ status });
+        postAjax.lastCall.args[3](response);
         return dialog.lastCall.args[0];
       };
 
-      expect(fail(429)).to.deep.equal({
+      expect(fail({ status: 429 })).to.deep.equal({
         title: 'Request failed: code1',
         html: '<strong>The HTTP request failed.</strong> You have been rate-limited by the server. Wait a bit and try again. (HTTP 429)',
       });
-      expect(fail(418).html).to.equal('<strong>The HTTP request failed.</strong> The server indicated an error. (HTTP 418)');
-      expect(fail(0).html).to.equal('<strong>The HTTP request failed.</strong> No status code was returned.');
+      expect(fail({ status: 418 }).html).to.equal('<strong>The HTTP request failed.</strong> The server indicated an error. (HTTP 418)');
+      expect(fail({ status: 0 }).html).to.equal('<strong>The HTTP request failed.</strong> No status code was returned.');
+      // a request postAjax blocks has no response
+      expect(fail(null).html).to.equal('<strong>The HTTP request failed.</strong> No status code was returned.');
 
       window.REDEEM_STATUSES[418] = 'Not a teapot.';
       try {
-        expect(fail(418).html).to.equal('<strong>The HTTP request failed.</strong> Not a teapot. (HTTP 418)');
+        expect(fail({ status: 418 }).html).to.equal('<strong>The HTTP request failed.</strong> Not a teapot. (HTTP 418)');
       } finally {
         delete window.REDEEM_STATUSES[418];
       }
