@@ -251,3 +251,72 @@ describe('bookmarks map button', () => {
     expect(document.getElementById('bookmarksMin').accessKey).to.equal('v');
   });
 });
+
+describe('bookmarks stars', () => {
+  let replaced;
+  let layers;
+
+  const bookmark = (guid) => ({ guid, latlng: '1,2', label: 'Tetrahelix' });
+
+  beforeEach(() => {
+    layers = new Set();
+    replaced = {
+      L: globalThis.L,
+      registerMarkerForOMS: window.registerMarkerForOMS,
+      utils: IITC.utils,
+      currentProject: bookmarks.currentProject,
+      starLayers: bookmarks.starLayers,
+      starLayerGroup: bookmarks.starLayerGroup,
+    };
+    // a minimal Leaflet: markers that register themselves in the layer group they are added to
+    globalThis.L = {
+      Icon: class {},
+      Marker: class {
+        on() {}
+        bindTooltip() {}
+        addTo(group) {
+          group.layers.add(this);
+        }
+      },
+    };
+    window.registerMarkerForOMS = () => {};
+    IITC.utils = { ...IITC.utils, isTouchDevice: () => true };
+    bookmarks.starLayers = {};
+    bookmarks.starLayerGroup = { layers, removeLayer: (layer) => layers.delete(layer) };
+    // the same portal imported twice, under two bookmark ids
+    bookmarks.currentProject = {
+      maps: {},
+      portals: { idOthers: { label: 'Others', bkmrk: { b1: bookmark('guid1'), b2: bookmark('guid1'), b3: bookmark('guid2') } } },
+    };
+  });
+
+  afterEach(() => {
+    globalThis.L = replaced.L;
+    window.registerMarkerForOMS = replaced.registerMarkerForOMS;
+    IITC.utils = replaced.utils;
+    bookmarks.currentProject = replaced.currentProject;
+    bookmarks.starLayers = replaced.starLayers;
+    bookmarks.starLayerGroup = replaced.starLayerGroup;
+  });
+
+  it('puts a single star on a portal bookmarked twice', () => {
+    bookmarks.addAllStars();
+
+    expect(layers.size).to.equal(2);
+    expect(Object.keys(bookmarks.starLayers)).to.have.members(['guid1', 'guid2']);
+  });
+
+  it('keeps the star while a duplicate bookmark of the portal remains', () => {
+    bookmarks.addAllStars();
+
+    delete bookmarks.currentProject.portals.idOthers.bkmrk.b1;
+    bookmarks.editStar({ target: 'portal', action: 'remove', guid: 'guid1' });
+    expect(layers.size).to.equal(2);
+    expect(bookmarks.starLayers).to.have.property('guid1');
+
+    delete bookmarks.currentProject.portals.idOthers.bkmrk.b2;
+    bookmarks.editStar({ target: 'portal', action: 'remove', guid: 'guid1' });
+    expect(layers.size).to.equal(1);
+    expect(bookmarks.starLayers).to.not.have.property('guid1');
+  });
+});
