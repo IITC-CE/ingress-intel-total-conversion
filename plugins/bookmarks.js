@@ -1430,6 +1430,8 @@ window.plugin.bookmarks.resetAllStars = function () {
 };
 
 window.plugin.bookmarks.addStar = function (guid, latlng, lbl) {
+  // a portal bookmarked several times (e.g. duplicates in an import) has a single star
+  if (window.plugin.bookmarks.starLayers[guid]) return;
   var star = new L.Marker(latlng, {
     icon: new L.Icon({
       iconUrl: '@include_img:images/marker-star.png@',
@@ -1457,8 +1459,10 @@ window.plugin.bookmarks.editStar = function (data) {
       var lbl = window.portals[guid].options.data.title;
       window.plugin.bookmarks.addStar(guid, latlng, lbl);
     } else if (data.action === 'remove') {
+      // keep the star while the portal is still bookmarked elsewhere
+      if (window.plugin.bookmarks.findByGuid(data.guid)) return;
       var starInLayer = window.plugin.bookmarks.starLayers[data.guid];
-      window.plugin.bookmarks.starLayerGroup.removeLayer(starInLayer);
+      if (starInLayer) window.plugin.bookmarks.starLayerGroup.removeLayer(starInLayer);
       delete window.plugin.bookmarks.starLayers[data.guid];
     }
   } else if ((data.target === 'all' && (data.action === 'import' || data.action === 'reset')) || (data.target === 'folder' && data.action === 'remove')) {
