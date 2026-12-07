@@ -168,6 +168,38 @@ describe('passcode redeeming', () => {
       );
     });
 
+    it('abbreviates the items of a reward as the server sends it', () => {
+      const html = window.formatPasscodeShort({
+        ap: '0',
+        xm: '1331',
+        other: [],
+        inventory: [
+          { name: 'Power Cube', awards: [{ level: 3, count: 10 }] },
+          { name: 'Hypercube', awards: [{ level: 0, count: 10 }] },
+          { name: 'Link Amp', awards: [{ level: 0, count: 3 }] },
+          { name: 'Multi-hack', awards: [{ level: 0, count: 3 }] },
+          { name: 'Heat Sink', awards: [{ level: 0, count: 3 }] },
+          { name: 'Resonator', awards: [{ level: 4, count: 3 }] },
+          { name: 'Portal Shield', awards: [{ level: 0, count: 3 }] },
+        ],
+      });
+
+      expect(html).to.equal(
+        '<p class="redeemReward">' +
+          [
+            '1331 XM',
+            `10&nbsp;<span class="itemlevel" style="color:${COLORS_LVL[3]}">C3</span>`,
+            '10&nbsp;HC',
+            '3&nbsp;LA',
+            '3&nbsp;MH',
+            '3&nbsp;HS',
+            `3&nbsp;<span class="itemlevel" style="color:${COLORS_LVL[4]}">R4</span>`,
+            '3&nbsp;S',
+          ].join(', ') +
+          '</p>'
+      );
+    });
+
     it('gives an empty line when there is nothing', () => {
       expect(window.formatPasscodeShort({ xm: '0', ap: '0' })).to.equal('<p class="redeemReward"></p>');
     });
