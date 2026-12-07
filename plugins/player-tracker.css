@@ -108,6 +108,15 @@
 	white-space: nowrap;
 }
 
+/* the latest row, where the player was last seen */
+.plugin-player-tracker-events tr:first-child {
+	font-weight: bold;
+}
+
+.plugin-player-tracker-events tr:first-child .time {
+	opacity: 1;
+}
+
 .leaflet-tooltip.plugin-player-tracker-label {
 	padding: 0 3px;
 	font-size: 11px;
