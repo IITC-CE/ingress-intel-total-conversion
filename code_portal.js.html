@@ -280,6 +280,7 @@ const getLinkAmpRangeBoost = function (d) {
  * @param {number} fieldCount - The number of fields attached to the portal.
  * @param {number} linkCount - The number of links attached to the portal.
  * @returns {Object} An object detailing various components of AP gain, including totals for friendly and enemy factions.
+ *   `reclaimAp` is the extra AP for reclaiming a Machina portal (0 for portals of other factions) and is included in `enemyAp`.
  */
 const getAttackApGain = function (d, fieldCount, linkCount) {
   if (!fieldCount) fieldCount = 0;
@@ -309,7 +310,8 @@ const getAttackApGain = function (d, fieldCount, linkCount) {
   const fieldAp = fieldCount * window.DESTROY_FIELD;
   const destroyAp = resoAp + linkAp + fieldAp;
   const captureAp = window.CAPTURE_PORTAL + 8 * window.DEPLOY_RESONATOR + window.COMPLETION_BONUS;
-  const enemyAp = destroyAp + captureAp;
+  const reclaimAp = window.teamStringToId(d.team) === window.TEAM_MAC ? window.RECLAIM_PORTAL_FROM_MACHINA : 0;
+  const enemyAp = destroyAp + captureAp + reclaimAp;
   const deployCount = 8 - resoCount;
   const completionAp = deployCount > 0 ? window.COMPLETION_BONUS : 0;
   let upgradeCount = 0;
@@ -330,6 +332,7 @@ const getAttackApGain = function (d, fieldCount, linkCount) {
     destroyAp: destroyAp,
     resoAp: resoAp,
     captureAp: captureAp,
+    reclaimAp: reclaimAp,
   };
 };
 
