@@ -148,6 +148,15 @@ describe('IITC.portal.display.tools.getAttackApGainText', () => {
       'Friendly AP:\t0\n  Deploy 0, Upgrade 0\n\nEnemy AP:\t4411\n  Destroy AP:\t2661\n  Capture AP:\t1750\n',
     ]);
   });
+
+  it('adds the Machina reclaim bonus to the enemy AP of a Machina portal', () => {
+    const d = { ...fullPortal(), team: 'MACHINA', owner: '__MACHINA__' };
+    expect(IITC.portal.display.tools.getAttackApGainText(d, 0, 0)).to.deep.equal([
+      'AP Gain',
+      `3${TS}681`,
+      'Enemy AP:\t3681\n  Destroy AP:\t600\n  Capture AP:\t1750\n  Reclaim AP:\t1331\n',
+    ]);
+  });
 });
 
 describe('IITC.portal.display.tools.getHackDetailsText', () => {

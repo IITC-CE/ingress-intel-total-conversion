@@ -347,6 +347,7 @@ const getAttackApGainText = function (d, fieldCount, linkCount) {
   t += 'Enemy AP:\t' + breakdown.enemyAp + '\n';
   t += '  Destroy AP:\t' + breakdown.destroyAp + '\n';
   t += '  Capture AP:\t' + breakdown.captureAp + '\n';
+  if (breakdown.reclaimAp) t += '  Reclaim AP:\t' + breakdown.reclaimAp + '\n';
 
   return ['AP Gain', window.digits(totalGain), t];
 };
