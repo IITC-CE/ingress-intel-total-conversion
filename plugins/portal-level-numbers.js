@@ -77,6 +77,38 @@ window.plugin.portalLevelNumbers.addLabel = function (guid, latLng) {
   level.addTo(window.plugin.portalLevelNumbers.levelLayerGroup);
 };
 
+// puts the points in a grid of cells of the given size, and returns a function telling whether any point within
+// a rectangle, edges included, passes a test: only the points in the cells the rectangle touches are looked at
+const pointGrid = (points, cellWidth, cellHeight) => {
+  const rows = new Map();
+  for (const point of points) {
+    const cx = Math.floor(point.x / cellWidth);
+    const cy = Math.floor(point.y / cellHeight);
+    let row = rows.get(cy);
+    if (!row) rows.set(cy, (row = new Map()));
+    const cell = row.get(cx);
+    if (cell) cell.push(point);
+    else row.set(cx, [point]);
+  }
+
+  return (minX, minY, maxX, maxY, test) => {
+    const lastX = Math.floor(maxX / cellWidth);
+    const lastY = Math.floor(maxY / cellHeight);
+    for (let cy = Math.floor(minY / cellHeight); cy <= lastY; cy++) {
+      const row = rows.get(cy);
+      if (!row) continue;
+      for (let cx = Math.floor(minX / cellWidth); cx <= lastX; cx++) {
+        const cell = row.get(cx);
+        if (!cell) continue;
+        for (const other of cell) {
+          if (other.x >= minX && other.x <= maxX && other.y >= minY && other.y <= maxY && test(other)) return true;
+        }
+      }
+    }
+    return false;
+  };
+};
+
 window.plugin.portalLevelNumbers.updatePortalLabels = function () {
   var SQUARE_SIZE = L.Browser.mobile
     ? (window.plugin.portalLevelNumbers.ICON_SIZE + 3) * window.plugin.portalLevelNumbers.MOBILE_SCALE
@@ -87,74 +119,40 @@ window.plugin.portalLevelNumbers.updatePortalLabels = function () {
     return;
   }
 
-  var portalPoints = {};
-
+  const points = [];
   for (const guid in window.portals) {
     var p = window.portals[guid];
     if (p._map && p.options.data.level !== undefined) {
       // only consider portals added to the map, and that have a level set
-      const point = window.map.project(p.getLatLng());
-      portalPoints[guid] = point;
+      const { x, y } = window.map.project(p.getLatLng());
+      points.push({ guid, x, y, level: p.options.level, covered: false });
     }
   }
 
-  // for efficient testing of intersection, group portals into buckets based on the defined rectangle size
-  var buckets = {};
-  for (const guid in portalPoints) {
-    const point = portalPoints[guid];
-
-    var bucketId = new L.Point([Math.floor(point.x / (SQUARE_SIZE * 2)), Math.floor((point.y / SQUARE_SIZE) * 2)]);
-    // the guid is added to four buckets. this way, when testing for overlap we don't need to test
-    // all 8 buckets surrounding the one around the particular portal, only the bucket it is in itself
-    var bucketIds = [bucketId, bucketId.add([1, 0]), bucketId.add([0, 1]), bucketId.add([1, 1])];
-    for (const i in bucketIds) {
-      var b = bucketIds[i].toString();
-      if (!buckets[b]) buckets[b] = {};
-      buckets[b][guid] = true;
-    }
+  // a portal's level is not shown when another portal within SQUARE_SIZE of it either way, so that two labels do not
+  // overlap, has a level as high and has not lost its own label yet: portals are gone through in the order of
+  // window.portals, so those after the current one still have theirs
+  const someInRect = pointGrid(points, SQUARE_SIZE, SQUARE_SIZE);
+  for (const point of points) {
+    point.covered = someInRect(
+      point.x - SQUARE_SIZE,
+      point.y - SQUARE_SIZE,
+      point.x + SQUARE_SIZE,
+      point.y + SQUARE_SIZE,
+      (other) => other !== point && !other.covered && other.level >= point.level
+    );
   }
-
-  var coveredPortals = {};
-
-  for (const bucket in buckets) {
-    const bucketGuids = buckets[bucket];
-    for (const guid in bucketGuids) {
-      var point = portalPoints[guid];
-      // the bounds used for testing are twice as wide as the rectangle. this is so that there's no left/right
-      // overlap between two different portals text
-      var southWest = point.subtract([SQUARE_SIZE, SQUARE_SIZE]);
-      var northEast = point.add([SQUARE_SIZE, SQUARE_SIZE]);
-      var largeBounds = new L.Bounds(southWest, northEast);
-
-      for (const otherGuid in bucketGuids) {
-        // do not check portals already marked as covered
-        if (guid !== otherGuid && !coveredPortals[otherGuid]) {
-          var otherPoint = portalPoints[otherGuid];
-
-          if (largeBounds.contains(otherPoint)) {
-            // another portal is within the rectangle - remove if it has not a higher level
-            if (window.portals[guid].options.level > window.portals[otherGuid].options.level) continue;
-            else coveredPortals[guid] = true;
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  for (const guid in coveredPortals) {
-    delete portalPoints[guid];
-  }
+  const wanted = new Set(points.filter((point) => !point.covered).map((point) => point.guid));
 
   // remove any not wanted
   for (const guid in window.plugin.portalLevelNumbers.levelLayers) {
-    if (!(guid in portalPoints)) {
+    if (!wanted.has(guid)) {
       window.plugin.portalLevelNumbers.removeLabel(guid);
     }
   }
 
   // and add those we do
-  for (const guid in portalPoints) {
+  for (const guid of wanted) {
     window.plugin.portalLevelNumbers.addLabel(guid, window.portals[guid].getLatLng());
   }
 };
