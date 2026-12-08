@@ -481,12 +481,15 @@ const TEXT_TO_TABLE_TAGS = ['hr', 'br', 'b', 'i', 'strong', 'em', 'span', 'mark'
  *
  * @memberof IITC.utils
  * @function textToTable
- * @param {string} text - The text to convert.
+ * @param {string} text - The text to convert. Other values are converted to a string first (`null` and `undefined`
+ *   give an empty string).
  * @param {string[]} [allowedTags] - tags kept as HTML; by default `hr`, `br`, `b`, `i`, `strong`, `em`, `span` and
  *   `mark`, and an empty list for plain text
  * @returns {string} The resulting HTML.
  */
 const textToTable = function (text, allowedTags = TEXT_TO_TABLE_TAGS) {
+  text = String(text ?? '');
+
   // If no tabs are present, replace newlines with <br> and return
   if (!text.includes('\t')) return IITC.utils.escapeHtml(text, allowedTags).replace(/\n/g, '<br>');
 
