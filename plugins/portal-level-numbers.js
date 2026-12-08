@@ -32,23 +32,6 @@ window.plugin.portalLevelNumbers.MOBILE_SCALE = 1.5;
 window.plugin.portalLevelNumbers.levelLayers = {};
 window.plugin.portalLevelNumbers.levelLayerGroup = null;
 
-window.plugin.portalLevelNumbers.setupCSS = function () {
-  $('<style>')
-    .prop('type', 'text/css')
-    .html(
-      '.plugin-portal-level-numbers {\
-            font-size: 10px;\
-            color: #FFFFBB;\
-            font-family: monospace;\
-            text-align: center;\
-            text-shadow: 0 0 1px black, 0 0 1em black, 0 0 0.2em black;\
-            pointer-events: none;\
-            -webkit-text-size-adjust:none;\
-          }'
-    )
-    .appendTo('head');
-};
-
 window.plugin.portalLevelNumbers.removeLabel = function (guid) {
   var previousLayer = window.plugin.portalLevelNumbers.levelLayers[guid];
   if (previousLayer) {
@@ -58,23 +41,64 @@ window.plugin.portalLevelNumbers.removeLabel = function (guid) {
 };
 
 window.plugin.portalLevelNumbers.addLabel = function (guid, latLng) {
+  const level = window.portals[guid].options.level;
+  const previous = window.plugin.portalLevelNumbers.levelLayers[guid];
+  if (previous && previous.options.level === level && previous.getLatLng().equals(latLng)) return;
+
   // remove old layer before updating
   window.plugin.portalLevelNumbers.removeLabel(guid);
 
-  // add portal level to layers
-  var p = window.portals[guid];
-  var levelNumber = p.options.level;
-  var level = new L.Marker(latLng, {
-    icon: new L.DivIcon({
-      className: 'plugin-portal-level-numbers',
-      iconSize: [window.plugin.portalLevelNumbers.ICON_SIZE, window.plugin.portalLevelNumbers.ICON_SIZE],
-      html: levelNumber,
-    }),
-    guid: guid,
+  // the label gets a copy of the portal's point: core moves that point in place to another world copy, and the check
+  // above has to see the change for the label to follow
+  const label = new window.plugin.portalLevelNumbers.LevelLabel(latLng.clone(), {
+    renderer: window.plugin.portalLevelNumbers.renderer,
+    radius: window.plugin.portalLevelNumbers.ICON_SIZE + 3,
+    level,
+    guid,
     interactive: false,
   });
-  window.plugin.portalLevelNumbers.levelLayers[guid] = level;
-  level.addTo(window.plugin.portalLevelNumbers.levelLayerGroup);
+  window.plugin.portalLevelNumbers.levelLayers[guid] = label;
+  label.addTo(window.plugin.portalLevelNumbers.levelLayerGroup);
+};
+
+// the labels are drawn on a canvas of their own: thousands of them as DOM elements slow down every pan and zoom.
+// A label is a circle marker that writes its level instead of drawing a circle; its radius only bounds the text and
+// its shadow, so that a redraw of the canvas around a label clears all of it
+window.plugin.portalLevelNumbers.setupRenderer = function () {
+  window.plugin.portalLevelNumbers.LevelLabel = L.CircleMarker.extend({
+    _updatePath() {
+      this._renderer._updateLevelLabel(this);
+    },
+  });
+
+  const LabelRenderer = L.Canvas.extend({
+    _updateLevelLabel(layer) {
+      if (!this._drawing || layer._empty()) return;
+      const ctx = this._ctx;
+      const text = String(layer.options.level);
+      const { x, y } = layer._point;
+      ctx.save();
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFBB';
+      // a wide and a narrow shadow keep the number readable over portals, links and the map; shadows are not scaled
+      // with the canvas on retina screens
+      ctx.shadowColor = 'black';
+      const scale = L.Browser.retina ? 2 : 1;
+      for (const blur of [10, 2]) {
+        ctx.shadowBlur = blur * scale;
+        ctx.fillText(text, x, y);
+      }
+      ctx.restore();
+    },
+  });
+
+  // above portals and links, below markers; the labels take no clicks, so the pane lets them through
+  const pane = window.map.createPane('plugin-portal-level-numbers');
+  pane.style.pointerEvents = 'none';
+  pane.style.zIndex = 550;
+  window.plugin.portalLevelNumbers.renderer = new LabelRenderer({ pane });
 };
 
 // puts the points in a grid of cells of the given size, and returns a function telling whether any point within
@@ -169,7 +193,7 @@ window.plugin.portalLevelNumbers.delayedUpdatePortalLabels = function (wait) {
 };
 
 var setup = function () {
-  window.plugin.portalLevelNumbers.setupCSS();
+  window.plugin.portalLevelNumbers.setupRenderer();
 
   window.plugin.portalLevelNumbers.levelLayerGroup = new L.LayerGroup();
   window.layerChooser.addOverlay(window.plugin.portalLevelNumbers.levelLayerGroup, 'Portal Levels');
