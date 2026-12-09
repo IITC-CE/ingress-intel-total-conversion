@@ -264,6 +264,7 @@ describe('bookmarks stars', () => {
       L: globalThis.L,
       registerMarkerForOMS: window.registerMarkerForOMS,
       utils: IITC.utils,
+      map: IITC.map,
       currentProject: bookmarks.currentProject,
       starLayers: bookmarks.starLayers,
       starLayerGroup: bookmarks.starLayerGroup,
@@ -279,6 +280,7 @@ describe('bookmarks stars', () => {
         }
       },
     };
+    IITC.map = { tooltipAnchors: { pinHead: [0, 0] } };
     window.registerMarkerForOMS = () => {};
     IITC.utils = { ...IITC.utils, isTouchDevice: () => true };
     bookmarks.starLayers = {};
@@ -293,6 +295,7 @@ describe('bookmarks stars', () => {
   afterEach(() => {
     globalThis.L = replaced.L;
     window.registerMarkerForOMS = replaced.registerMarkerForOMS;
+    IITC.map = replaced.map;
     IITC.utils = replaced.utils;
     bookmarks.currentProject = replaced.currentProject;
     bookmarks.starLayers = replaced.starLayers;
