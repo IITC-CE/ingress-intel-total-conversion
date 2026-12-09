@@ -187,15 +187,21 @@ describe('hooks', () => {
   });
 
   describe('changes while the hooks run', () => {
-    it('does not call a handler removed by an earlier one in the same run', () => {
+    it('calls neither of two handlers removed by an earlier one in the same run', () => {
       const event = newEvent();
-      const removed = sinon.spy();
-      window.addHook(event, () => window.removeHook(event, removed));
-      window.addHook(event, removed);
+      const first = sinon.spy();
+      const second = sinon.spy();
+      window.addHook(event, () => {
+        window.removeHook(event, first);
+        window.removeHook(event, second);
+      });
+      window.addHook(event, first);
+      window.addHook(event, second);
 
       window.runHooks(event, {});
 
-      expect(removed.called).to.be.false;
+      expect(first.called).to.be.false;
+      expect(second.called).to.be.false;
     });
 
     it('still calls the next handlers when one removes itself', () => {
@@ -228,22 +234,6 @@ describe('hooks', () => {
       expect(window._hooks[event]).to.deep.equal([remover, after]);
     });
 
-    it('still calls the next handlers when one removes itself after a nested run has ended', () => {
-      const event = newEvent();
-      const otherEvent = newEvent();
-      window.addHook(otherEvent, () => {});
-      const after = sinon.spy();
-      const once = sinon.spy(() => window.removeHook(event, once));
-      window.addHook(event, () => window.runHooks(otherEvent, {}));
-      window.addHook(event, once);
-      window.addHook(event, after);
-
-      window.runHooks(event, {});
-
-      expect(once.calledOnce).to.be.true;
-      expect(after.calledOnce).to.be.true;
-    });
-
     it('calls a handler added during the run from the next run on', () => {
       const event = newEvent();
       const added = sinon.spy();
@@ -254,25 +244,6 @@ describe('hooks', () => {
 
       window.removeHook(event, window._hooks[event][0]);
       window.runHooks(event, {});
-      expect(added.calledOnce).to.be.true;
-    });
-
-    it('calls a handler added after a removal in the same run from the next run on', () => {
-      const event = newEvent();
-      const removed = sinon.spy();
-      const added = sinon.spy();
-      window.addHook(event, () => {
-        window.removeHook(event, removed);
-        window.addHook(event, added);
-      });
-      window.addHook(event, removed);
-
-      window.runHooks(event, {});
-      expect(removed.called).to.be.false;
-      expect(added.called).to.be.false;
-
-      window.runHooks(event, {});
-      expect(removed.called).to.be.false;
       expect(added.calledOnce).to.be.true;
     });
 

@@ -72,8 +72,6 @@
 window._hooks = {};
 window.VALID_HOOKS = []; // stub for compatibility
 
-let isRunning = 0;
-
 /**
  * Executes all callbacks associated with a given hook event.
  *
@@ -83,15 +81,16 @@ let isRunning = 0;
  * @returns {boolean} Returns `false` if the execution of the callbacks was interrupted, otherwise `true`.
  */
 const fire = (event, data) => {
-  if (!window._hooks[event]) {
+  const listeners = window._hooks[event];
+  if (!listeners) {
     return true;
   }
-  const listeners = window._hooks[event];
   let interrupted = false;
-  isRunning++;
-  // the length is read once, so a handler added during the run is called from the next run on
-  for (let i = 0, length = listeners.length; i < length; i++) {
-    const callback = listeners[i];
+  // on and off put a new array in place of this one, so the run goes over the handlers it started with
+  for (const callback of listeners) {
+    // a handler removed by an earlier one in this run is skipped
+    const current = window._hooks[event];
+    if (current !== listeners && !current?.includes(callback)) continue;
     try {
       if (callback(data) === false) {
         interrupted = true;
@@ -101,7 +100,6 @@ const fire = (event, data) => {
       log.error(`error running hook ${event}`, `\n${e}`, '\ncallback: ', callback, '\ndata: ', data);
     }
   }
-  isRunning--;
   return !interrupted;
 };
 
@@ -120,8 +118,8 @@ const on = (event, callback) => {
     throw new Error('Callback must be a function.');
   }
 
-  const listeners = (window._hooks[event] ??= []);
-  if (!listeners.includes(callback)) listeners.push(callback);
+  const listeners = window._hooks[event] ?? [];
+  if (!listeners.includes(callback)) window._hooks[event] = [...listeners, callback];
 };
 
 /**
@@ -137,17 +135,12 @@ const off = (event, callback) => {
     throw new Error('Callback must be a function.');
   }
 
-  let listeners = window._hooks[event];
+  const listeners = window._hooks[event];
   if (listeners) {
-    const index = listeners.indexOf(callback);
-    if (index === -1) {
+    if (!listeners.includes(callback)) {
       log.warn("Callback wasn't registered for this event.");
     } else {
-      if (isRunning) {
-        listeners[index] = () => {};
-        window._hooks[event] = listeners = listeners.slice();
-      }
-      listeners.splice(index, 1);
+      window._hooks[event] = listeners.filter((listener) => listener !== callback);
     }
   }
 };
