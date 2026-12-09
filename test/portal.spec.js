@@ -317,6 +317,22 @@ describe('IITC.portal navigation', () => {
     expect(hooks.portalAdded).to.have.length(0);
   });
 
+  it('selectWhenLoadedByGuid waits for a portal again after a deselect has been cleared', () => {
+    const hooks = {};
+    window.addHook = (name, cb) => (hooks[name] = hooks[name] || []).push(cb);
+    window.removeHook = (name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb));
+
+    // renderDetails(null) passes null, and the next portal added drops the wait
+    IITC.portal.selectWhenLoadedByGuid(null);
+    hooks.portalAdded[0]({ portal: { options: { guid: 'other' } } });
+    expect(hooks.portalAdded).to.have.length(0);
+
+    IITC.portal.selectWhenLoadedByGuid('wanted');
+    expect(hooks.portalAdded).to.have.length(1);
+    hooks.portalAdded[0]({ portal: { options: { guid: 'wanted' } } });
+    expect(window.renderPortalDetails.calledOnceWithExactly('wanted', true)).to.be.true;
+  });
+
   it('selectWhenLoadedByLatLng selects the portal whose location matches', () => {
     const hooks = {};
     window.addHook = (name, cb) => (hooks[name] = hooks[name] || []).push(cb);

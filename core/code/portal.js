@@ -593,9 +593,7 @@ const selectByLatLng = function (lat, lng) {
  * @param {L.LatLng} latLng - the location of the portal
  */
 const selectWhenLoadedByLatLng = (latLng) => {
-  if (urlPortalLL === undefined) {
-    window.addHook('portalAdded', testPortalLatLng);
-  }
+  window.addHook('portalAdded', testPortalLatLng);
 
   urlPortalLL = latLng;
   window.urlPortalLL = latLng; // @deprecated
@@ -620,9 +618,7 @@ const testPortalLatLng = (data) => {
  * @param {string} guid - the guid of the portal
  */
 const selectWhenLoadedByGuid = (guid) => {
-  if (urlPortal === undefined) {
-    window.addHook('portalAdded', testPortalGuid);
-  }
+  window.addHook('portalAdded', testPortalGuid);
 
   urlPortal = guid;
   window.urlPortal = guid; // @deprecated
