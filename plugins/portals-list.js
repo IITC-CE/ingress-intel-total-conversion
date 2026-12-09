@@ -152,7 +152,7 @@ window.plugin.portalslist.fields = [
     value: function (portal) {
       var links = IITC.portal.getLinks(portal.options.guid);
       var fields = IITC.portal.getFieldsCount(portal.options.guid);
-      return window.plugin.portalslist.portalApGainMaths(portal.options.data.resCount, links.in.length + links.out.length, fields);
+      return window.plugin.portalslist.portalApGainMaths(portal.options.data.resCount, links.in.length + links.out.length, fields, portal.options.team);
     },
     sortValue: function (value) {
       return value.enemyAp;
@@ -163,6 +163,7 @@ window.plugin.portalslist.fields = [
         title += `Friendly AP:\t${value.friendlyAp}\n- deploy ${8 - portal.options.data.resCount} resonator(s)\n- upgrades/mods unknown\n`;
       }
       title += `Enemy AP:\t${value.enemyAp}\n- Destroy AP:\t${value.destroyAp}\n- Capture AP:\t${value.captureAp}`;
+      if (value.reclaimAp) title += `\n- Reclaim AP:\t${value.reclaimAp}`;
 
       $(cell).addClass('alignR').addClass('help').attr('data-popover', title).html(window.digits(value.enemyAp));
     },
@@ -513,9 +514,9 @@ var setup = function () {
   $('<style>').prop('type', 'text/css').html('@include_string:portals-list.css@').appendTo('head');
 };
 
-// given counts of resonators, links and fields, calculate the available AP
+// given counts of resonators, links and fields and the numeric team id, calculate the available AP
 // doesn't take account AP for resonator upgrades or AP for adding mods
-window.plugin.portalslist.portalApGainMaths = function (resCount, linkCount, fieldCount) {
+window.plugin.portalslist.portalApGainMaths = function (resCount, linkCount, fieldCount, team) {
   var deployAp = (8 - resCount) * window.DEPLOY_RESONATOR;
   if (resCount === 0) deployAp += window.CAPTURE_PORTAL;
   if (resCount !== 8) deployAp += window.COMPLETION_BONUS;
@@ -527,7 +528,8 @@ window.plugin.portalslist.portalApGainMaths = function (resCount, linkCount, fie
   var destroyFieldAp = fieldCount * window.DESTROY_FIELD;
   var captureAp = window.CAPTURE_PORTAL + 8 * window.DEPLOY_RESONATOR + window.COMPLETION_BONUS;
   var destroyAp = destroyResoAp + destroyLinkAp + destroyFieldAp;
-  var enemyAp = destroyAp + captureAp;
+  const reclaimAp = team === window.TEAM_MAC ? window.RECLAIM_PORTAL_FROM_MACHINA : 0;
+  var enemyAp = destroyAp + captureAp + reclaimAp;
 
   return {
     friendlyAp: friendlyAp,
@@ -535,5 +537,6 @@ window.plugin.portalslist.portalApGainMaths = function (resCount, linkCount, fie
     destroyAp: destroyAp,
     destroyResoAp: destroyResoAp,
     captureAp: captureAp,
+    reclaimAp,
   };
 };
