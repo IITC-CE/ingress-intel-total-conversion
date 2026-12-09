@@ -60,7 +60,7 @@ machinaTracker.setup = () => {
   machinaTracker.drawnTraces = new L.LayerGroup([], { minZoom: machinaTracker.MACHINA_TRACKER_MIN_ZOOM });
   window.addLayerGroup('Machina Tracker', machinaTracker.drawnTraces, true);
 
-  window.addHook('publicChatDataAvailable', machinaTracker.handleData);
+  IITC.hooks.on('publicChatDataAvailable', machinaTracker.handleData);
 
   window.map.on('zoomend', machinaTracker.zoomListener);
   machinaTracker.zoomListener();

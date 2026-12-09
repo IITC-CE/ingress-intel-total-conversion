@@ -456,10 +456,10 @@ function _handleChannel(channel, data, olderMsgs, ascendingTimestampOrder) {
   let hook = `${channel}ChatDataAvailable`;
   // backward compability
   if (channel === 'all') hook = 'publicChatDataAvailable';
-  window.runHooks(hook, { raw: data, result: data.result, processed: _channelsData[channel].data });
+  IITC.hooks.fire(hook, { raw: data, result: data.result, processed: _channelsData[channel].data });
 
   // generic hook
-  window.runHooks('commDataAvailable', { channel: channel, raw: data, result: data.result, processed: _channelsData[channel].data });
+  IITC.hooks.fire('commDataAvailable', { channel: channel, raw: data, result: data.result, processed: _channelsData[channel].data });
 
   IITC.comm.renderChannel(channel, oldMsgsWereAdded);
 }

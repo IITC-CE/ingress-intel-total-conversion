@@ -500,7 +500,7 @@ var setup = function () {
 
   if (window.useAppPanes()) {
     window.app.addPane('plugin-portalslist', 'Portals list', 'list');
-    window.addHook('paneChanged', window.plugin.portalslist.onPaneChanged);
+    IITC.hooks.on('paneChanged', window.plugin.portalslist.onPaneChanged);
   } else {
     IITC.toolbox.addButton({
       label: 'Portals list',

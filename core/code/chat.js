@@ -59,7 +59,7 @@ chat.nicknameClicked = (event, nickname) => {
   }
   const hookData = { event: event, nickname: nickname };
 
-  if (window.runHooks('nicknameClicked', hookData)) {
+  if (IITC.hooks.fire('nicknameClicked', hookData)) {
     chat.addNickname(`@${nickname}`);
   }
 

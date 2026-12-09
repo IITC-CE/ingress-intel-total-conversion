@@ -312,7 +312,7 @@ const writeStored = (storageKey, stored) => {
 
 // runs the optionChanged hook, then the block's onChange
 const notifyChange = (key, value, oldValue, source) => {
-  window.runHooks('optionChanged', { key, value, oldValue, source });
+  IITC.hooks.fire('optionChanged', { key, value, oldValue, source });
   const onChange = definitions[key]?.onChange;
   if (!onChange) return;
   try {
@@ -465,7 +465,7 @@ const register = (pageId, page) => {
   const keys = declare(pageId, undefined, namespace, page.blocks);
 
   // last, so optionsPageRegistered handlers (sync) see the page settled
-  window.runHooks('optionsPageRegistered', { pageId, keys });
+  IITC.hooks.fire('optionsPageRegistered', { pageId, keys });
   return true;
 };
 
@@ -535,7 +535,7 @@ const extend = (pageId, extensionId, section) => {
   extensions[pageId][extensionId] = { ...section, title: String(section.title ?? extensionId), namespace };
   const keys = declare(pageId, extensionId, namespace, section.blocks);
 
-  window.runHooks('optionsPageRegistered', { pageId, extensionId, keys });
+  IITC.hooks.fire('optionsPageRegistered', { pageId, extensionId, keys });
   return true;
 };
 

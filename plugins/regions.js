@@ -5,7 +5,7 @@
 // @description    Show the regional scoring cells grid on the map
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   {
@@ -58,7 +58,7 @@ window.plugin.regions.setup = function () {
 
   window.map.on('moveend', window.plugin.regions.update);
 
-  window.addHook('search', window.plugin.regions.search);
+  IITC.hooks.on('search', window.plugin.regions.search);
 
   window.plugin.regions.update();
 };

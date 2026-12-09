@@ -196,7 +196,7 @@ window.plugin.uniques.onPublicChatDataAvailable = function (data) {
 };
 
 window.plugin.uniques.updateCheckedAndHighlight = function (guid) {
-  window.runHooks('pluginUniquesUpdateUniques', { guid: guid });
+  IITC.hooks.fire('pluginUniquesUpdateUniques', { guid: guid });
 
   if (guid === window.selectedPortal) {
     var uniqueInfo = window.plugin.uniques.uniques[guid],
@@ -327,7 +327,7 @@ window.plugin.uniques.syncQueue = function () {
 window.plugin.uniques.registerFieldForSyncing = () => {
   // sync may not be loaded yet, and fires this hook once it is
   if (!window.plugin.sync) {
-    window.addHook('pluginSyncReady', window.plugin.uniques.registerFieldForSyncing);
+    IITC.hooks.on('pluginSyncReady', window.plugin.uniques.registerFieldForSyncing);
     return;
   }
   window.plugin.sync.registerMapForSync('uniques', 'uniques', window.plugin.uniques.syncCallback, window.plugin.uniques.syncInitialed);
@@ -350,7 +350,7 @@ window.plugin.uniques.syncCallback = function (pluginName, fieldName, e, fullUpd
         IITC.portal.highlighter.resetAll();
       }
 
-      window.runHooks('pluginUniquesRefreshAll');
+      IITC.hooks.fire('pluginUniquesRefreshAll');
       return;
     }
 
@@ -363,7 +363,7 @@ window.plugin.uniques.syncCallback = function (pluginName, fieldName, e, fullUpd
       delete window.plugin.uniques.updateQueue[e.property];
       window.plugin.uniques.storeLocal('updateQueue');
       window.plugin.uniques.updateCheckedAndHighlight(e.property);
-      window.runHooks('pluginUniquesUpdateUniques', { guid: e.property });
+      IITC.hooks.fire('pluginUniquesUpdateUniques', { guid: e.property });
     }
   }
 };
@@ -451,7 +451,7 @@ window.plugin.uniques.setupContent = function () {
 };
 
 window.plugin.uniques.setupPortalsList = function () {
-  window.addHook('pluginUniquesUpdateUniques', function (data) {
+  IITC.hooks.on('pluginUniquesUpdateUniques', function (data) {
     var info = window.plugin.uniques.uniques[data.guid];
     if (!info) info = { visited: false, captured: false };
 
@@ -459,7 +459,7 @@ window.plugin.uniques.setupPortalsList = function () {
     $(`[data-list-uniques="${data.guid}"].captured`).prop('checked', !!info.captured);
   });
 
-  window.addHook('pluginUniquesRefreshAll', function () {
+  IITC.hooks.on('pluginUniquesRefreshAll', function () {
     $('[data-list-uniques]').each(function (i, element) {
       var guid = element.getAttribute('data-list-uniques');
 
@@ -603,14 +603,14 @@ var setup = function () {
   window.plugin.uniques.setupContent();
   window.plugin.uniques.loadLocal('uniques');
   IITC.portal.highlighter.add('Uniques', window.plugin.uniques.highlighter);
-  window.addHook('portalDetailsUpdated', window.plugin.uniques.onPortalDetailsUpdated);
-  window.addHook('publicChatDataAvailable', window.plugin.uniques.onPublicChatDataAvailable);
-  window.addHook('portalAdded', storeGUID);
+  IITC.hooks.on('portalDetailsUpdated', window.plugin.uniques.onPortalDetailsUpdated);
+  IITC.hooks.on('publicChatDataAvailable', window.plugin.uniques.onPublicChatDataAvailable);
+  IITC.hooks.on('portalAdded', storeGUID);
   window.plugin.uniques.registerFieldForSyncing();
 
   // to mark mission portals as visited
-  window.addHook('plugin-missions-mission-changed', window.plugin.uniques.onMissionChanged);
-  window.addHook('plugin-missions-loaded-mission', window.plugin.uniques.onMissionLoaded);
+  IITC.hooks.on('plugin-missions-mission-changed', window.plugin.uniques.onMissionChanged);
+  IITC.hooks.on('plugin-missions-loaded-mission', window.plugin.uniques.onMissionLoaded);
 
   if (window.plugin.portalslist) {
     window.plugin.uniques.setupPortalsList();

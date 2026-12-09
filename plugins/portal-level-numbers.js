@@ -5,7 +5,7 @@
 // @description    Show portal level numbers on map.
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   { version: '0.2.5', changes: ['Refactoring: update Leaflet API usage'] },
@@ -198,12 +198,12 @@ var setup = function () {
   window.plugin.portalLevelNumbers.levelLayerGroup = new L.LayerGroup();
   window.layerChooser.addOverlay(window.plugin.portalLevelNumbers.levelLayerGroup, 'Portal Levels');
 
-  window.addHook('requestFinished', function () {
+  IITC.hooks.on('requestFinished', function () {
     setTimeout(function () {
       window.plugin.portalLevelNumbers.delayedUpdatePortalLabels(3.0);
     }, 1);
   });
-  window.addHook('mapDataRefreshEnd', function () {
+  IITC.hooks.on('mapDataRefreshEnd', function () {
     window.plugin.portalLevelNumbers.delayedUpdatePortalLabels(0.5);
   });
   window.map.on('overlayadd overlayremove', function () {

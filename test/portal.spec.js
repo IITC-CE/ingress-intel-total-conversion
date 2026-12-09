@@ -301,8 +301,8 @@ describe('IITC.portal navigation', () => {
 
   it('selectWhenLoadedByGuid selects the portal once it is added to the map', () => {
     const hooks = {};
-    window.addHook = (name, cb) => (hooks[name] = hooks[name] || []).push(cb);
-    window.removeHook = (name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb));
+    sinon.stub(IITC.hooks, 'on').callsFake((name, cb) => (hooks[name] = hooks[name] || []).push(cb));
+    sinon.stub(IITC.hooks, 'off').callsFake((name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb)));
 
     IITC.portal.selectWhenLoadedByGuid('wanted');
     expect(window.urlPortal).to.equal('wanted');
@@ -319,8 +319,8 @@ describe('IITC.portal navigation', () => {
 
   it('selectWhenLoadedByGuid waits for a portal again after a deselect has been cleared', () => {
     const hooks = {};
-    window.addHook = (name, cb) => (hooks[name] = hooks[name] || []).push(cb);
-    window.removeHook = (name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb));
+    sinon.stub(IITC.hooks, 'on').callsFake((name, cb) => (hooks[name] = hooks[name] || []).push(cb));
+    sinon.stub(IITC.hooks, 'off').callsFake((name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb)));
 
     // renderDetails(null) passes null, and the next portal added drops the wait
     IITC.portal.selectWhenLoadedByGuid(null);
@@ -335,8 +335,8 @@ describe('IITC.portal navigation', () => {
 
   it('selectWhenLoadedByLatLng selects the portal whose location matches', () => {
     const hooks = {};
-    window.addHook = (name, cb) => (hooks[name] = hooks[name] || []).push(cb);
-    window.removeHook = (name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb));
+    sinon.stub(IITC.hooks, 'on').callsFake((name, cb) => (hooks[name] = hooks[name] || []).push(cb));
+    sinon.stub(IITC.hooks, 'off').callsFake((name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb)));
 
     const target = new L.LatLng(1, 2);
     IITC.portal.selectWhenLoadedByLatLng(target);
@@ -352,8 +352,8 @@ describe('IITC.portal navigation', () => {
 
   it('selectWhenLoadedByLatLng matches a portal drawn on another world copy', () => {
     const hooks = {};
-    window.addHook = (name, cb) => (hooks[name] = hooks[name] || []).push(cb);
-    window.removeHook = (name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb));
+    sinon.stub(IITC.hooks, 'on').callsFake((name, cb) => (hooks[name] = hooks[name] || []).push(cb));
+    sinon.stub(IITC.hooks, 'off').callsFake((name, cb) => (hooks[name] = hooks[name].filter((h) => h !== cb)));
 
     IITC.portal.selectWhenLoadedByLatLng(new L.LatLng(1, 180.1));
     hooks.portalAdded[0]({ portal: { options: { guid: 'hit', data: { latE6: 1e6, lngE6: -179.9e6 } } } });

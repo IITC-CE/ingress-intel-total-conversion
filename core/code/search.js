@@ -4,11 +4,11 @@
  * Provides functionality for the search system within the application.
  *
  * You can implement your own result provider by listening to the search hook:
- * ```window.addHook('search', function(query) {});```.
+ * ```IITC.hooks.on('search', function(query) {});```.
  *
  * @example
  * // Adding a search result
- * window.addHook('search', function(query) {
+ * IITC.hooks.on('search', function(query) {
  *   query.addResult({
  *     title: 'My Result',
  *     position: new L.LatLng(0, 0)

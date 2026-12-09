@@ -142,7 +142,7 @@ window.plugin.distanceToPortal.setup = function () {
 
   $('<style>').prop('type', 'text/css').html('@include_string:distance-to-portal.css@').appendTo('head');
 
-  window.addHook('portalDetailsUpdated', window.plugin.distanceToPortal.addDistance);
+  IITC.hooks.on('portalDetailsUpdated', window.plugin.distanceToPortal.addDistance);
 
   if (window.plugin.portalslist) {
     window.plugin.distanceToPortal.setupPortalsList();

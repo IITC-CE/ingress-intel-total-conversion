@@ -5,7 +5,7 @@
 // @description    Show the manually entered key counts from the 'keys' plugin on the map.
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   { version: '0.3.5', changes: ['Refactoring: update Leaflet API usage'] },
@@ -127,7 +127,7 @@ var setup = function () {
   window.plugin.keysOnMap.setupCSS();
   window.plugin.keysOnMap.setupLayer();
 
-  window.addHook('portalAdded', window.plugin.keysOnMap.portalAdded);
-  window.addHook('pluginKeysUpdateKey', window.plugin.keysOnMap.keyUpdate);
-  window.addHook('pluginKeysRefreshAll', window.plugin.keysOnMap.refreshAllKeys);
+  IITC.hooks.on('portalAdded', window.plugin.keysOnMap.portalAdded);
+  IITC.hooks.on('pluginKeysUpdateKey', window.plugin.keysOnMap.keyUpdate);
+  IITC.hooks.on('pluginKeysRefreshAll', window.plugin.keysOnMap.refreshAllKeys);
 };

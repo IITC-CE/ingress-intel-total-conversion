@@ -168,7 +168,7 @@ window.plugin.linkShowDirection.setup = function () {
   window.plugin.linkShowDirection.registerOptions();
   window.plugin.linkShowDirection.migrateOptions();
 
-  window.addHook('linkAdded', function (data) {
+  IITC.hooks.on('linkAdded', function (data) {
     window.plugin.linkShowDirection.addLinkStyle(data.link);
   });
 

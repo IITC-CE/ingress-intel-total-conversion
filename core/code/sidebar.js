@@ -18,8 +18,8 @@ window.setupSidebar = function () {
   setupAddons();
   $('#sidebar').show();
   // setup portal detail display update
-  window.addHook('portalAdded', sidebarOnPortalAdded);
-  window.addHook('portalDetailLoaded', sidebarOnPortalDetailLoaded);
+  IITC.hooks.on('portalAdded', sidebarOnPortalAdded);
+  IITC.hooks.on('portalDetailLoaded', sidebarOnPortalDetailLoaded);
 };
 
 /**

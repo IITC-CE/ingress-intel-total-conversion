@@ -593,7 +593,7 @@ const selectByLatLng = function (lat, lng) {
  * @param {L.LatLng} latLng - the location of the portal
  */
 const selectWhenLoadedByLatLng = (latLng) => {
-  window.addHook('portalAdded', testPortalLatLng);
+  IITC.hooks.on('portalAdded', testPortalLatLng);
 
   urlPortalLL = latLng;
   window.urlPortalLL = latLng; // @deprecated
@@ -608,7 +608,7 @@ const testPortalLatLng = (data) => {
     window.urlPortalLL = undefined; // @deprecated
   }
 
-  if (!urlPortalLL) window.removeHook('portalAdded', testPortalLatLng);
+  if (!urlPortalLL) IITC.hooks.off('portalAdded', testPortalLatLng);
 };
 
 /**
@@ -618,7 +618,7 @@ const testPortalLatLng = (data) => {
  * @param {string} guid - the guid of the portal
  */
 const selectWhenLoadedByGuid = (guid) => {
-  window.addHook('portalAdded', testPortalGuid);
+  IITC.hooks.on('portalAdded', testPortalGuid);
 
   urlPortal = guid;
   window.urlPortal = guid; // @deprecated
@@ -633,7 +633,7 @@ const testPortalGuid = (data) => {
     window.urlPortal = undefined; // @deprecated
   }
 
-  if (!urlPortal) window.removeHook('portalAdded', testPortalGuid);
+  if (!urlPortal) IITC.hooks.off('portalAdded', testPortalGuid);
 };
 
 IITC.portal = {

@@ -113,9 +113,9 @@ var createLayer = () => {
 };
 
 var addHooks = () => {
-  window.addHook('mapDataRefreshEnd', plugin.checkAllLinks);
-  window.addHook('portalDetailsUpdated', plugin.portalLoaded);
-  window.addHook('linkRemoved', plugin.onLinkRemoved);
+  IITC.hooks.on('mapDataRefreshEnd', plugin.checkAllLinks);
+  IITC.hooks.on('portalDetailsUpdated', plugin.portalLoaded);
+  IITC.hooks.on('linkRemoved', plugin.onLinkRemoved);
 };
 
 var setup = () => {

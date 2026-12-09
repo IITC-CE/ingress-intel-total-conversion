@@ -131,7 +131,7 @@ window.runOnAppBeforeBoot = function () {
 
   // add iitc hooks ************************************************************
   if (window.app.switchToPane) {
-    window.addHook('paneChanged', function (name) {
+    IITC.hooks.on('paneChanged', function (name) {
       // https://stackoverflow.com/a/59158952/2520247
       window.app.switchToPane(name);
     });
@@ -139,7 +139,7 @@ window.runOnAppBeforeBoot = function () {
 
   // forward the base map theme (light/dark) to the app
   if (window.app.setMapDarkMode) {
-    window.addHook('baseLayerChanged', function (data) {
+    IITC.hooks.on('baseLayerChanged', function (data) {
       window.app.setMapDarkMode(data.isDark);
     });
   }
@@ -192,7 +192,7 @@ window.runOnAppAfterBoot = function () {
     };
 
     window.map.on('moveend', setAppPermalink);
-    window.addHook('portalSelected', setAppPermalink);
+    IITC.hooks.on('portalSelected', setAppPermalink);
   }
 
   // hide layer chooser if booted with the iitcm app

@@ -501,12 +501,12 @@ const updateEntry = () => {
 Object.assign(IITC.options, { open, refresh, _pageIds: pageIds, _setupWindow: updateEntry, _view: view });
 
 // handlers return nothing: a false would stop the remaining hook handlers
-window.addHook('optionChanged', (event) => {
+IITC.hooks.on('optionChanged', (event) => {
   onOptionChanged(event);
   if (event.key === 'iitc.toolboxShortcuts') Object.keys(IITC.options._pages).forEach(updateShortcut);
   if (event.key === 'iitc.optionsPane') updateEntry();
 });
-window.addHook('paneChanged', (pane) => {
+IITC.hooks.on('paneChanged', (pane) => {
   if (pane === PANE_ID) {
     const request = paneRequest;
     paneRequest = undefined;
@@ -517,7 +517,7 @@ window.addHook('paneChanged', (pane) => {
     closePane();
   }
 });
-window.addHook('optionsPageRegistered', (event) => {
+IITC.hooks.on('optionsPageRegistered', (event) => {
   onPageRegistered(event);
   updateShortcut(event.pageId);
 });

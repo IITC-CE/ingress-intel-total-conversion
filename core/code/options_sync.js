@@ -195,12 +195,12 @@ const onPageRegistered = ({ keys }) => {
 IITC.options._sync = { TIMES_KEY, records, reconcile, onOptionChanged, onPageRegistered, loadTimes, setTime, syncPlugin };
 
 // handlers return nothing: a false would stop the remaining hook handlers
-window.addHook('optionChanged', onOptionChanged);
-window.addHook('optionsPageRegistered', onPageRegistered);
-window.addHook('iitcLoaded', () => {
+IITC.hooks.on('optionChanged', onOptionChanged);
+IITC.hooks.on('optionsPageRegistered', onPageRegistered);
+IITC.hooks.on('iitcLoaded', () => {
   syncPlugin.start();
 });
 // the Sync plugin loaded after IITC
-window.addHook('pluginSyncReady', () => {
+IITC.hooks.on('pluginSyncReady', () => {
   syncPlugin.start();
 });

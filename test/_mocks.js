@@ -51,7 +51,6 @@ Object.defineProperty(globalThis.document, 'cookie', {
 globalThis.window = {
   location: { protocol: 'https:' },
   map: new Map(),
-  runHooks: () => {},
   dialog: () => {},
   isSmartphone: () => false,
   isApp: false,
@@ -236,3 +235,6 @@ globalThis.IITC.search.QueryResultsView = class {
   }
   renderResults() {}
 };
+
+// the real hook registry: core modules and plugins call IITC.hooks directly
+await import('../core/code/hooks.js');
