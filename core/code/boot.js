@@ -299,7 +299,7 @@ function boot() {
   window.updateGameScore();
   window.search.setup();
   IITC.portal.details.setup();
-  window.setupRedeem();
+  IITC.redeem.setup();
   window.setupSidebar();
   IITC.options._setupWindow();
   IITC.about.setup();

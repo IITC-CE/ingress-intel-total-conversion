@@ -89,8 +89,17 @@ describe('IITC.portal.details cache', () => {
 });
 
 describe('IITC.portal.details.request', () => {
-  beforeEach(setupWithMockCache);
-  afterEach(restoreCache);
+  let originalPostAjax;
+
+  beforeEach(() => {
+    originalPostAjax = window.postAjax;
+    setupWithMockCache();
+  });
+
+  afterEach(() => {
+    restoreCache();
+    window.postAjax = originalPostAjax;
+  });
 
   it('de-duplicates concurrent requests for the same portal', () => {
     window.postAjax = sinon.stub(); // never invokes callbacks -> request stays pending

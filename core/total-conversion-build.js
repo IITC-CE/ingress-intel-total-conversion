@@ -281,11 +281,11 @@ document.body.innerHTML =
   '        <div id="searchicon"><iitc-icon fallback="🔍">search</iitc-icon></div>' +
   '        <div id="searchcancel"><iitc-icon filled label="Cancel search" fallback="✕">cancel</iitc-icon></div>' +
   '        <button title="Current location" id="buttongeolocation"><iitc-icon fallback="⌖">my_location</iitc-icon></button>' +
-  '        <input id="search" placeholder="Search location…" type="search" accesskey="f" title="Search for a place [f]"/>' +
+  '        <input id="search" placeholder="Search location…" type="search" enterkeyhint="search" accesskey="f" title="Search for a place [f]"/>' +
   '      </div>' +
   '    </div>' +
   '    <div id="portaldetails"></div>' +
-  '    <input id="redeem" placeholder="Redeem code…" type="text"/>' +
+  '    <input id="redeem" placeholder="Redeem code…" type="text" enterkeyhint="go"/>' +
   '    <div id="toolbox_component"></div>' +
   '    <div id="toolbox"></div>' +
   '  </div>' +

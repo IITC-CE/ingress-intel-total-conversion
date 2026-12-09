@@ -490,6 +490,10 @@ describe('IITC.utils.escapeHtml', () => {
     expect(result).to.equal('No special chars');
   });
 
+  it('escapes a number as its string', () => {
+    expect(IITC.utils.escapeHtml(1000)).to.equal('1000');
+  });
+
   it('should preserve allowed tags when provided', () => {
     const result = IITC.utils.escapeHtml('<b>Bold</b> and <script>alert("XSS")</script>', ['b']);
     expect(result).to.equal('<b>Bold</b> and &lt;script&gt;alert(&quot;XSS&quot;)&lt;/script&gt;');
