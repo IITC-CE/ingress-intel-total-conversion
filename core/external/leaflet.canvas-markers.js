@@ -267,7 +267,7 @@ function layerFactory (L) {
                 }, this);
             }
             if (clickedLayer) {
-                L.DomEvent.fakeStop(e);
+                L.DomEvent.stopPropagation(e);
                 this._fireEvent([clickedLayer], e);
             }
         },
