@@ -42,7 +42,7 @@
   used in: bookmarks, draw-tools, player-activity-tracker
 
 * https://github.com/IITC-CE/Leaflet.Canvas-Markers
-  leaflet.canvas-markers.js: ae78845c80d1fadfc11841e6aa895c5a123d89c3
+  leaflet.canvas-markers.js: 33af7553618b13b7f8d809c4ae71668e7cb49e27
   used in: ornaments.js
 
 
