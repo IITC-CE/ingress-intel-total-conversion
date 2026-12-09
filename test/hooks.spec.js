@@ -113,7 +113,7 @@ describe('hooks', () => {
       expect(log.error.firstCall.args[0]).to.include(event);
     });
 
-    it('calls a handler added twice two times', () => {
+    it('calls a handler added twice only once', () => {
       const event = newEvent();
       const handler = sinon.spy();
       window.addHook(event, handler);
@@ -121,7 +121,7 @@ describe('hooks', () => {
 
       window.runHooks(event, {});
 
-      expect(handler.calledTwice).to.be.true;
+      expect(handler.calledOnce).to.be.true;
     });
 
     it('runs a nested call of the same event in full, and its false result does not stop the outer one', () => {
@@ -169,18 +169,6 @@ describe('hooks', () => {
 
       expect(kept.calledOnce).to.be.true;
       expect(removed.called).to.be.false;
-    });
-
-    it('removes one registration of a handler added twice', () => {
-      const event = newEvent();
-      const handler = sinon.spy();
-      window.addHook(event, handler);
-      window.addHook(event, handler);
-
-      window.removeHook(event, handler);
-      window.runHooks(event, {});
-
-      expect(handler.calledOnce).to.be.true;
     });
 
     it('warns when the handler was not added for the event', () => {

@@ -109,6 +109,7 @@ window.pluginCreateHook = () => {}; // stub for compatibility
 
 /**
  * Registers a callback function for a specified hook event.
+ * A callback already registered for the event is not added again
  *
  * @memberof IITC.hooks
  * @param {string} event - The name of the hook event.
@@ -119,7 +120,8 @@ const on = (event, callback) => {
     throw new Error('Callback must be a function.');
   }
 
-  (window._hooks[event] ??= []).push(callback);
+  const listeners = (window._hooks[event] ??= []);
+  if (!listeners.includes(callback)) listeners.push(callback);
 };
 
 /**
