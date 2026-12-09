@@ -72,7 +72,7 @@
 window._hooks = {};
 window.VALID_HOOKS = []; // stub for compatibility
 
-var isRunning = 0;
+let isRunning = 0;
 
 /**
  * Executes all callbacks associated with a given hook event.
@@ -82,27 +82,30 @@ var isRunning = 0;
  * @param {*} [data] - Additional data to pass to each callback.
  * @returns {boolean} Returns `false` if the execution of the callbacks was interrupted, otherwise `true`.
  */
-const fire = function (event, data) {
+const fire = (event, data) => {
   if (!window._hooks[event]) {
     return true;
   }
-  var interrupted = false;
+  const listeners = window._hooks[event];
+  let interrupted = false;
   isRunning++;
-  $.each(window._hooks[event], function (ind, callback) {
+  // the length is read once, so a handler added during the run is called from the next run on
+  for (let i = 0, length = listeners.length; i < length; i++) {
+    const callback = listeners[i];
     try {
       if (callback(data) === false) {
         interrupted = true;
-        return false; // break from $.each
+        break;
       }
     } catch (e) {
-      log.error('error running hook ' + event, '\n' + e, '\ncallback: ', callback, '\ndata: ', data);
+      log.error(`error running hook ${event}`, `\n${e}`, '\ncallback: ', callback, '\ndata: ', data);
     }
-  });
+  }
   isRunning--;
   return !interrupted;
 };
 
-window.pluginCreateHook = function () {}; // stub for compatibility
+window.pluginCreateHook = () => {}; // stub for compatibility
 
 /**
  * Registers a callback function for a specified hook event.
@@ -111,16 +114,12 @@ window.pluginCreateHook = function () {}; // stub for compatibility
  * @param {string} event - The name of the hook event.
  * @param {Function} callback - The callback function to be executed when the event is triggered.
  */
-const on = function (event, callback) {
+const on = (event, callback) => {
   if (typeof callback !== 'function') {
     throw new Error('Callback must be a function.');
   }
 
-  if (!window._hooks[event]) {
-    window._hooks[event] = [callback];
-  } else {
-    window._hooks[event].push(callback);
-  }
+  (window._hooks[event] ??= []).push(callback);
 };
 
 /**
@@ -131,19 +130,19 @@ const on = function (event, callback) {
  * @param {string} event - The name of the hook event.
  * @param {Function} callback - The callback function to be removed.
  */
-const off = function (event, callback) {
+const off = (event, callback) => {
   if (typeof callback !== 'function') {
     throw new Error('Callback must be a function.');
   }
 
-  var listeners = window._hooks[event];
+  let listeners = window._hooks[event];
   if (listeners) {
-    var index = listeners.indexOf(callback);
+    const index = listeners.indexOf(callback);
     if (index === -1) {
       log.warn("Callback wasn't registered for this event.");
     } else {
       if (isRunning) {
-        listeners[index] = $.noop;
+        listeners[index] = () => {};
         window._hooks[event] = listeners = listeners.slice();
       }
       listeners.splice(index, 1);
