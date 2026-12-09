@@ -89,7 +89,7 @@ globalThis.window = {
   DESTROY_RESONATOR: 75,
   DESTROY_LINK: 187,
   DESTROY_FIELD: 750,
-  CAPTURE_PORTAL: 500,
+  CAPTURE_PORTAL: 675,
   DEPLOY_RESONATOR: 125,
   COMPLETION_BONUS: 250,
   UPGRADE_ANOTHERS_RESONATOR: 65,
@@ -106,8 +106,9 @@ globalThis.window = {
   // numeric team id, matching IITC.utils.getTeamId
   teamStringToId: (input) => {
     const team = typeof input === 'string' ? input : input && input.team;
-    const id = globalThis.window.TEAM_CODENAMES.indexOf(team);
-    return id >= 0 ? id : globalThis.window.TEAM_NONE;
+    if (globalThis.window.TEAM_CODENAMES.includes(team)) return globalThis.window.TEAM_CODENAMES.indexOf(team);
+    if (globalThis.window.TEAM_CODES.includes(team)) return globalThis.window.TEAM_CODES.indexOf(team);
+    return globalThis.window.TEAM_NONE;
   },
 };
 

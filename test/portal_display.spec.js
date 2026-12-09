@@ -113,7 +113,7 @@ describe('IITC.portal.display.getMiscDetails', () => {
     const linksTitle = 'at most 8 outgoing links\n0 links out\n0 links in\n(0 total)';
     const shieldTitle = 'Total shielding:\t0\n- active:\t0\n- excess:\t0\nFrom\n- shields:\t0\n- links:\t0 (1x)';
     const energyTitle = '48000 / 48000';
-    const apTitle = 'Friendly AP:\t0\n  Deploy 0, Upgrade 0\n\nEnemy AP:\t2350\n  Destroy AP:\t600\n  Capture AP:\t1750\n';
+    const apTitle = 'Friendly AP:\t0\n  Deploy 0, Upgrade 0\n\nEnemy AP:\t2525\n  Destroy AP:\t600\n  Capture AP:\t1925\n';
     const hackTitle = 'Hacks available every 4 hours\nHack count:\t4\nCooldown time:\t3m\nBurnout time:\t9m';
 
     expect(IITC.portal.display.getMiscDetails('G1', d)).to.equal(
