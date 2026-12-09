@@ -91,79 +91,76 @@ window.plugin.portalNames.clearAllPortalLabels = function () {
   }
 };
 
+// puts the points in a grid of cells of the given size, and returns a function telling whether any point within
+// a rectangle, edges included, passes a test: only the points in the cells the rectangle touches are looked at
+const pointGrid = (points, cellWidth, cellHeight) => {
+  const rows = new Map();
+  for (const point of points) {
+    const cx = Math.floor(point.x / cellWidth);
+    const cy = Math.floor(point.y / cellHeight);
+    let row = rows.get(cy);
+    if (!row) rows.set(cy, (row = new Map()));
+    const cell = row.get(cx);
+    if (cell) cell.push(point);
+    else row.set(cx, [point]);
+  }
+
+  return (minX, minY, maxX, maxY, test) => {
+    const lastX = Math.floor(maxX / cellWidth);
+    const lastY = Math.floor(maxY / cellHeight);
+    for (let cy = Math.floor(minY / cellHeight); cy <= lastY; cy++) {
+      const row = rows.get(cy);
+      if (!row) continue;
+      for (let cx = Math.floor(minX / cellWidth); cx <= lastX; cx++) {
+        const cell = row.get(cx);
+        if (!cell) continue;
+        for (const other of cell) {
+          if (other.x >= minX && other.x <= maxX && other.y >= minY && other.y <= maxY && test(other)) return true;
+        }
+      }
+    }
+    return false;
+  };
+};
+
 window.plugin.portalNames.updatePortalLabels = function () {
   // as this is called every time layers are toggled, there's no point in doing it when the leyer is off
   if (!window.map.hasLayer(window.plugin.portalNames.labelLayerGroup)) {
     return;
   }
 
-  var portalPoints = {};
+  const width = window.plugin.portalNames.NAME_WIDTH;
+  const height = window.plugin.portalNames.NAME_HEIGHT;
 
+  const points = [];
   for (const guid in window.portals) {
     var p = window.portals[guid];
     if (p._map && p.options.data.title) {
       // only consider portals added to the map and with a title
-      const point = window.map.project(p.getLatLng());
-      portalPoints[guid] = point;
+      const { x, y } = window.map.project(p.getLatLng());
+      points.push({ guid, x, y });
     }
   }
 
-  // for efficient testing of intersection, group portals into buckets based on the label size
-  var buckets = {};
-  for (const guid in portalPoints) {
-    const point = portalPoints[guid];
-
-    var bucketId = new L.Point([Math.floor(point.x / (window.plugin.portalNames.NAME_WIDTH * 2)), Math.floor(point.y / window.plugin.portalNames.NAME_HEIGHT)]);
-    // the guid is added to four buckets. this way, when testing for overlap we don't need to test
-    // all 8 buckets surrounding the one around the particular portal, only the bucket it is in itself
-    var bucketIds = [bucketId, bucketId.add([1, 0]), bucketId.add([0, 1]), bucketId.add([1, 1])];
-    for (var i in bucketIds) {
-      var b = bucketIds[i].toString();
-      if (!buckets[b]) buckets[b] = {};
-      buckets[b][guid] = true;
+  // a portal gets no name when another portal is within the rectangle below it, which is twice as wide as the name
+  // so that two names do not overlap left or right
+  const someInRect = pointGrid(points, width, height);
+  const wanted = new Set();
+  for (const point of points) {
+    if (!someInRect(point.x - width, point.y, point.x + width, point.y + height, (other) => other !== point)) {
+      wanted.add(point.guid);
     }
-  }
-
-  var coveredPortals = {};
-
-  for (const bucket in buckets) {
-    var bucketGuids = buckets[bucket];
-    for (const guid in bucketGuids) {
-      var point = portalPoints[guid];
-      // the bounds used for testing are twice as wide as the portal name marker. this is so that there's no left/right
-      // overlap between two different portals text
-      var largeBounds = new L.Bounds(
-        point.subtract([window.plugin.portalNames.NAME_WIDTH, 0]),
-        point.add([window.plugin.portalNames.NAME_WIDTH, window.plugin.portalNames.NAME_HEIGHT])
-      );
-
-      for (var otherGuid in bucketGuids) {
-        if (guid !== otherGuid) {
-          var otherPoint = portalPoints[otherGuid];
-
-          if (largeBounds.contains(otherPoint)) {
-            // another portal is within the rectangle for this one's name - so no name for this one
-            coveredPortals[guid] = true;
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  for (const guid in coveredPortals) {
-    delete portalPoints[guid];
   }
 
   // remove any not wanted
   for (const guid in window.plugin.portalNames.labelLayers) {
-    if (!(guid in portalPoints)) {
+    if (!wanted.has(guid)) {
       window.plugin.portalNames.removeLabel(guid);
     }
   }
 
   // and add those we do
-  for (const guid in portalPoints) {
+  for (const guid of wanted) {
     window.plugin.portalNames.addLabel(guid, window.portals[guid].getLatLng());
   }
 };
