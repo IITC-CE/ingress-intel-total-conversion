@@ -709,6 +709,13 @@ describe('IITC.utils.textToTable', () => {
     expect(IITC.utils.textToTable('<b>bold</b>\t<i>it</i>', [])).to.equal(check);
   });
 
+  it('should convert values that are not strings, as alert() does for its argument', () => {
+    expect(IITC.utils.textToTable(1)).to.equal('1');
+    expect(IITC.utils.textToTable(['hello'])).to.equal('hello');
+    expect(IITC.utils.textToTable(null)).to.equal('');
+    expect(IITC.utils.textToTable(undefined)).to.equal('');
+  });
+
   it('should handle empty input text as is', () => {
     const text = '';
     const result = IITC.utils.textToTable(text);
