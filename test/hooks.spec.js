@@ -2,7 +2,7 @@ import { describe, it, before, after, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
-/* global log */
+/* global IITC, log */
 /* eslint-disable no-unused-expressions */
 
 await import('../core/code/hooks.js');
@@ -303,6 +303,14 @@ describe('hooks', () => {
       window.runHooks(event, 0);
 
       expect(removed.called).to.be.false;
+    });
+  });
+
+  describe('legacy names', () => {
+    it('keeps addHook, removeHook and runHooks as aliases of IITC.hooks', () => {
+      expect(window.addHook).to.equal(IITC.hooks.on);
+      expect(window.removeHook).to.equal(IITC.hooks.off);
+      expect(window.runHooks).to.equal(IITC.hooks.fire);
     });
   });
 

@@ -11,6 +11,7 @@ import sinon from 'sinon';
 // and wipe IITC.comm.declarativeMessageFilter).
 // utils.js provides the real time formatters, portal_display.js the real makePermalink,
 // statusbar.js the real IITC.statusbar that requestChannel refreshes when idle.
+await import('../core/code/hooks.js');
 await import('../core/code/utils.js');
 // chat.js defines IITC.chat, which comm.js uses for channelState/keepScrollPosition
 await import('../core/code/chat.js');
@@ -520,7 +521,7 @@ describe('IITC.comm.requestChannel', () => {
   });
 
   it('fetches plexts, stores them and fires the data-available hooks', () => {
-    const runHooks = sinon.stub(window, 'runHooks');
+    const runHooks = sinon.stub(IITC.hooks, 'fire');
     const sample = {
       result: [['a', 100, { plext: { plextType: 'PLAYER_GENERATED', team: 'RESISTANCE', categories: 1, markup: [['TEXT', { plain: 'm' }]] } }]],
     };
