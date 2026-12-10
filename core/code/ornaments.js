@@ -97,10 +97,9 @@ IITC.ornaments = {
   /**
    * Sets up the ornament layer and necessary event handlers.
    *
-   * @function
    * @memberof IITC.ornaments
    */
-  setup: function () {
+  setup() {
     this.registerOptions();
     this._portals = {};
     this.layerGroup = () => new L.LayerGroup();
@@ -303,11 +302,10 @@ IITC.ornaments = {
   /**
    * Creates a new layer for a given ornament ID.
    *
-   * @function
    * @memberof IITC.ornaments
    * @param {string} layerID - The ID for the new layer.
    */
-  createLayer: function (layerID) {
+  createLayer(layerID) {
     IITC.ornaments.layers[layerID] = IITC.ornaments.layerGroup();
     window.layerChooser.addOverlay(IITC.ornaments.layers[layerID], layerID);
   },
@@ -315,87 +313,79 @@ IITC.ornaments = {
   /**
    * Adds ornament overlays to the specified portal.
    *
-   * @function
    * @memberof IITC.ornaments
    * @param {object} portal - The portal to which ornaments are added.
    */
-  addPortal: function (portal) {
+  addPortal(portal) {
     this.removePortal(portal);
-    var ornaments = portal.options.data.ornaments;
-    if (ornaments && ornaments.length) {
-      this._portals[portal.options.guid] = ornaments.map(function (ornament) {
-        var layer = this.layers['Ornaments'];
-        var opacity = this.OVERLAY_OPACITY;
-        var size = this.OVERLAY_SIZE * IITC.portal.marker.scale();
-        var anchor = [size / 2, size / 2];
-        var iconUrl = '//commondatastorage.googleapis.com/ingress.com/img/map_icons/marker_images/' + ornament + '.png';
+    const ornaments = portal.options.data.ornaments;
+    if (!ornaments?.length) return;
 
-        if (!(ornament in this.knownOrnaments)) this.knownOrnaments[ornament] = false;
-        if (!this._seen.has(ornament)) {
-          this._seen.add(ornament);
-          this.scheduleSeenSave();
-        }
+    this._portals[portal.options.guid] = ornaments.map((ornament) => {
+      let layer = this.layers['Ornaments'];
+      let opacity = this.OVERLAY_OPACITY;
+      const size = this.OVERLAY_SIZE * IITC.portal.marker.scale();
+      let anchor = [size / 2, size / 2];
+      let iconUrl = `//commondatastorage.googleapis.com/ingress.com/img/map_icons/marker_images/${ornament}.png`;
 
-        if (ornament in this.icon) {
-          if (this.icon[ornament].layer) {
-            if (this.layers[this.icon[ornament].layer] === undefined) {
-              log.debug('Add missing layer: ', this.icon[ornament].layer);
-              IITC.ornaments.createLayer(IITC.ornaments.icon[ornament].layer);
-            }
-            layer = this.layers[IITC.ornaments.icon[ornament].layer];
+      if (!(ornament in this.knownOrnaments)) this.knownOrnaments[ornament] = false;
+      if (!this._seen.has(ornament)) {
+        this._seen.add(ornament);
+        this.scheduleSeenSave();
+      }
+
+      if (ornament in this.icon) {
+        const icon = this.icon[ornament];
+        if (icon.layer) {
+          if (this.layers[icon.layer] === undefined) {
+            log.debug('Add missing layer: ', icon.layer);
+            IITC.ornaments.createLayer(icon.layer);
           }
-          if (IITC.ornaments.icon[ornament].url) {
-            iconUrl = IITC.ornaments.icon[ornament].url;
-            if (this.icon[ornament].offset) {
-              var offset = this.icon[ornament].offset;
-              anchor = [size * offset[0] + anchor[0], size * offset[1] + anchor[1]];
-            }
-            if (this.icon[ornament].opacity) {
-              opacity = this.icon[ornament].opacity;
-            }
+          layer = this.layers[icon.layer];
+        }
+        if (icon.url) {
+          iconUrl = icon.url;
+          if (icon.offset) {
+            const [dx, dy] = icon.offset;
+            anchor = [size * dx + anchor[0], size * dy + anchor[1]];
+          }
+          if (icon.opacity) {
+            opacity = icon.opacity;
           }
         }
+      }
 
-        var exclude = false;
-        if (this.excludedOrnaments && !(this.excludedOrnaments.length === 1 && this.excludedOrnaments[0] === '')) {
-          exclude = this.excludedOrnaments.some(function (pattern) {
-            return ornament.startsWith(pattern);
-          });
-        }
-        exclude = exclude || this.knownOrnaments[ornament];
-        if (exclude) {
-          layer = this.layers['Excluded ornaments'];
-        }
+      const excluded = this.excludedOrnaments;
+      const byPrefix = excluded && !(excluded.length === 1 && excluded[0] === '') && excluded.some((prefix) => ornament.startsWith(prefix));
+      if (byPrefix || this.knownOrnaments[ornament]) {
+        layer = this.layers['Excluded ornaments'];
+      }
 
-        return new L.Marker(portal.getLatLng(), {
-          icon: new L.Icon({
-            iconUrl: iconUrl,
-            iconSize: [size, size],
-            iconAnchor: anchor, // https://github.com/IITC-CE/Leaflet.Canvas-Markers/issues/4
-            className: 'no-pointer-events',
-          }),
-          interactive: false,
-          keyboard: false,
-          opacity: opacity,
-          layer: layer,
-        }).addTo(layer);
-      }, this);
-    }
+      return new L.Marker(portal.getLatLng(), {
+        icon: new L.Icon({
+          iconUrl,
+          iconSize: [size, size],
+          iconAnchor: anchor, // https://github.com/IITC-CE/Leaflet.Canvas-Markers/issues/4
+          className: 'no-pointer-events',
+        }),
+        interactive: false,
+        keyboard: false,
+        opacity,
+        layer,
+      }).addTo(layer);
+    });
   },
 
   /**
    * Removes ornament overlays from the specified portal.
    *
-   * @function
    * @memberof IITC.ornaments
    * @param {object} portal - The portal from which ornaments are removed.
    */
-  removePortal: function (portal) {
-    var guid = portal.options.guid;
+  removePortal(portal) {
+    const guid = portal.options.guid;
     if (this._portals[guid]) {
-      this._portals[guid].forEach(function (marker) {
-        marker.options.layer.removeLayer(marker);
-      });
+      this._portals[guid].forEach((marker) => marker.options.layer.removeLayer(marker));
       delete this._portals[guid];
     }
   },
@@ -404,10 +394,9 @@ IITC.ornaments = {
    * Forgets the ornaments seen on this device and clears the hidden ones on every device; the redraw lists the
    * ornaments on the map again at once, and the prefixes stay
    *
-   * @function
    * @memberof IITC.ornaments
    */
-  initOrnaments: function () {
+  initOrnaments() {
     this._seen = new Set();
     // an empty list rather than none, which would move the legacy options again
     localStorage.setItem(this.KNOWN_KEY, '[]');
@@ -419,10 +408,9 @@ IITC.ornaments = {
   /**
    * Loads the ornament options
    *
-   * @function
    * @memberof IITC.ornaments
    */
-  load: function () {
+  load() {
     this.excludedOrnaments = this.parsePrefixes(IITC.options.get('ornaments.excluded'));
     this._seen = new Set(this.readSeen());
     this.knownOrnaments = this.knownFrom(IITC.options.get('ornaments.hidden'));
@@ -432,10 +420,9 @@ IITC.ornaments = {
    * Stores `excludedOrnaments` and `knownOrnaments`, as the prefixes, the hidden ornaments and the ornaments
    * seen, and redraws the ornaments
    *
-   * @function
    * @memberof IITC.ornaments
    */
-  save: function () {
+  save() {
     const known = Object.entries(this.knownOrnaments);
     for (const [id] of known) this._seen.add(id);
     this.scheduleSeenSave();
@@ -447,12 +434,11 @@ IITC.ornaments = {
 
   /**
    * Reloads all ornaments on the map.
-   * @function
    * @memberof IITC.ornaments
    */
-  reload: function () {
+  reload() {
     // reload: addPortal also calls removePortal
-    for (var guid in IITC.ornaments._portals) {
+    for (const guid in IITC.ornaments._portals) {
       IITC.ornaments.addPortal(window.portals[guid]);
     }
   },
