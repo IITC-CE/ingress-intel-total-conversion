@@ -288,7 +288,7 @@ IITC.map.Renderer.prototype.deleteEntity = function (guid) {
 IITC.map.Renderer.prototype.deletePortalEntity = function (guid) {
   if (guid in window.portals) {
     const p = window.portals[guid];
-    window.ornaments.removePortal(p);
+    IITC.ornaments.removePortal(p);
     this.removePortalFromMapLayer(p);
     delete window.portals[guid];
     IITC.hooks.fire('portalRemoved', { portal: p, data: p.options.data });
@@ -485,7 +485,7 @@ IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
   // updateDetails places the marker on the true longitude, so the world copy is applied afterwards
   moveToWorldCopy(marker, latlng.lng);
 
-  window.ornaments.addPortal(marker);
+  IITC.ornaments.addPortal(marker);
 
   // TODO? postpone adding to the map layer
   this.addPortalToMapLayer(marker);
@@ -640,7 +640,7 @@ IITC.map.Renderer.prototype.rescalePortalMarkers = function () {
     // resets the style (inc size) of all portal markers, applying the new scale
     IITC.portal.highlighter.resetAll();
 
-    window.ornaments.reload();
+    IITC.ornaments.reload();
   }
 };
 

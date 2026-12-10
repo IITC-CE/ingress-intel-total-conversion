@@ -4,6 +4,7 @@
 // @version        0.1.3
 // @description    Add own icons and names for ornaments
 
+/* global IITC -- eslint */
 /* exported setup, changelog --eslint */
 
 var changelog = [
@@ -98,7 +99,7 @@ window.plugin.ornamentIcons.setIcons = function (externalIconDefinitions) {
     //   url: '##include_img:images/ornament-TOASTY.svg##' // replace "##" with single "@"
     // }
   };
-  window.ornaments.icon = { ...window.ornaments.icon, ...externalIconDefinitions, ...localIconDefinitions };
+  IITC.ornaments.icon = { ...IITC.ornaments.icon, ...externalIconDefinitions, ...localIconDefinitions };
 };
 
 function setup() {
