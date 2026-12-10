@@ -1,22 +1,17 @@
-/* global log -- eslint */
+/* global IITC, log -- eslint */
 
 /**
  * @file Decode the on-network array entity format into an object format closer to that used before
  * makes much more sense as an object, means that existing code didn't need to change, and it's what the
  * stock intel site does internally too (the array format is only on the network)
- *
- * @module entity_decode
  */
-
-/**
- * @namespace window.decodeArray
- */
-window.decodeArray = function () {};
 
 /**
  * Parses a mod array into an object.
  *
- * @function parseMod
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} arr - The mod array.
  * @returns {Object|null} Parsed mod object or null if the input is falsy.
  */
@@ -35,7 +30,9 @@ function parseMod(arr) {
 /**
  * Parses a resonator array into an object.
  *
- * @function parseResonator
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} arr - The resonator array.
  * @returns {Object|null} Parsed resonator object or null if the input is falsy.
  */
@@ -52,7 +49,9 @@ function parseResonator(arr) {
 
 /**
  * Parses an artifact brief array into an object.
- * @function parseArtifactBrief
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} arr - The artifact brief array.
  * @returns {Object|null} Parsed artifact brief object or null if the input is falsy.
  */
@@ -87,7 +86,9 @@ function parseArtifactBrief(arr) {
 /**
  * Parses an artifact detail array into an object.
  *
- * @function parseArtifactDetail
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} arr - The artifact detail array.
  * @returns {Object|null} Parsed artifact detail object or null if the input is falsy.
  */
@@ -109,7 +110,9 @@ function parseArtifactDetail(arr) {
 /**
  * Parses a history detail bit array into an object.
  *
- * @function parseHistoryDetail
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {number} bitarray - The history detail bit array.
  * @returns {Object} Parsed history detail object.
  */
@@ -129,7 +132,9 @@ var CORE_PORTAL_DATA_LENGTH = 4;
 /**
  * Parses the core portal data from an array.
  *
- * @function corePortalData
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the core data of a portal.
  */
@@ -149,7 +154,9 @@ var EXTENDED_PORTAL_DATA_LENGTH = DETAILED_PORTAL_DATA_LENGTH + 1;
 /**
  * Parses the summary portal data from an array.
  *
- * @function summaryPortalData
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the summary data of a portal.
  */
@@ -171,7 +178,9 @@ function summaryPortalData(a) {
 /**
  * Parses the detailed portal data from an array.
  *
- * @function detailsPortalData
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the detailed data of a portal.
  */
@@ -186,7 +195,9 @@ function detailsPortalData(a) {
 
 /**
  * Parses the extended portal data from an array.
- * @function extendedPortalData
+ * @memberof IITC.portal
+ * @inner
+ * @private
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the extended data of a portal.
  */
@@ -196,7 +207,8 @@ function extendedPortalData(a) {
   };
 }
 
-window.decodeArray.dataLen = {
+// lengths of the portal array expected at each level of details
+const dataLen = {
   core: [CORE_PORTAL_DATA_LENGTH],
   summary: [SUMMARY_PORTAL_DATA_LENGTH],
   detailed: [EXTENDED_PORTAL_DATA_LENGTH, DETAILED_PORTAL_DATA_LENGTH],
@@ -207,24 +219,24 @@ window.decodeArray.dataLen = {
 /**
  * Decodes an array of portal data into a more detailed object format.
  *
- * @function window.decodeArray.portal
+ * @memberof IITC.portal
  * @param {Array} a - Array containing portal data.
  * @param {string} [details='anyknown'] - The level of detail to decode.
  *                                        Can be 'core', 'summary', 'detailed', 'extended', or 'anyknown'.
  * @returns {Object} An object containing decoded portal data.
  */
-window.decodeArray.portal = function (a, details) {
+const decode = function (a, details) {
   if (!a) {
     log.warn('Argument not specified');
     return;
   }
 
   if (a[0] !== 'p') {
-    throw new Error('decodeArray.portal: not a portal');
+    throw new Error('IITC.portal.decode: not a portal');
   }
 
   details = details || 'anyknown';
-  var expected = window.decodeArray.dataLen[details];
+  var expected = dataLen[details];
   if (expected.indexOf(a.length) === -1) {
     log.warn('Unexpected portal data length: ' + a.length + ' (' + details + ')');
   }
@@ -253,12 +265,4 @@ window.decodeArray.portal = function (a, details) {
   return data;
 };
 
-window.decodeArray.portalSummary = function (a) {
-  // deprecated!!
-  return window.decodeArray.portal(a, 'summary');
-};
-
-window.decodeArray.portalDetail = function (a) {
-  // deprecated!!
-  return window.decodeArray.portal(a, 'detailed');
-};
+IITC.portal.decode = decode;

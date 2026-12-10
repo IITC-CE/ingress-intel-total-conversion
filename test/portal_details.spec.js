@@ -51,7 +51,7 @@ before(async () => {
   await import('../core/code/map.js');
   await import('../core/code/map_cache.js');
 
-  globalThis.window.decodeArray = { portal: () => ({ mods: [1] }) };
+  IITC.portal.decode = () => ({ mods: [1] });
   IITC.map.request = { renderer: { createPortalEntity: () => ({ options: { data: { guid: 'OK', image: null } } }) } };
   globalThis.Image = class {};
 

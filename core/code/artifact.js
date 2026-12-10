@@ -137,7 +137,7 @@ window.artifact.processResult = function (portals) {
 
   for (var guid in portals) {
     var ent = portals[guid];
-    var data = window.decodeArray.portal(ent, 'summary');
+    var data = IITC.portal.decode(ent, 'summary');
 
     if (!data.artifactBrief) {
       // 2/12/2017 - Shard removed from a portal leaves it in artifact results but has no artifactBrief

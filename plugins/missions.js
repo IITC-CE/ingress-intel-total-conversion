@@ -75,7 +75,7 @@ var decodeWaypoint = function (data) {
   if (data[5]) {
     switch (result.typeNum) {
       case WaypointTarget.Portal:
-        result.portal = window.decodeArray.portal(data[5], 'summary');
+        result.portal = IITC.portal.decode(data[5], 'summary');
         // Portal waypoints have the same guid as the respective portal.
         result.portal.guid = result.guid;
         break;
