@@ -215,7 +215,7 @@ globalThis.window.IITC = globalThis.IITC;
 // mirror of IITC.registerLegacyAliases from core/total-conversion-build.js
 globalThis.IITC.registerLegacyAliases = function (namespace, mappings) {
   Object.entries(mappings).forEach(([oldName, newName]) => {
-    namespace[newName] = namespace[newName] || function () {};
+    if (!(newName in namespace)) namespace[newName] = function () {};
 
     Object.defineProperty(globalThis.window, oldName, {
       get() {
