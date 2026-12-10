@@ -15,7 +15,7 @@
  * @param {Array} arr - The mod array.
  * @returns {Object|null} Parsed mod object or null if the input is falsy.
  */
-function parseMod(arr) {
+const parseMod = (arr) => {
   if (!arr) {
     return null;
   }
@@ -25,7 +25,7 @@ function parseMod(arr) {
     rarity: arr[2],
     stats: arr[3],
   };
-}
+};
 
 /**
  * Parses a resonator array into an object.
@@ -36,7 +36,7 @@ function parseMod(arr) {
  * @param {Array} arr - The resonator array.
  * @returns {Object|null} Parsed resonator object or null if the input is falsy.
  */
-function parseResonator(arr) {
+const parseResonator = (arr) => {
   if (!arr) {
     return null;
   }
@@ -45,7 +45,7 @@ function parseResonator(arr) {
     level: arr[1],
     energy: arr[2],
   };
-}
+};
 
 /**
  * Parses an artifact brief array into an object.
@@ -55,7 +55,7 @@ function parseResonator(arr) {
  * @param {Array} arr - The artifact brief array.
  * @returns {Object|null} Parsed artifact brief object or null if the input is falsy.
  */
-function parseArtifactBrief(arr) {
+const parseArtifactBrief = (arr) => {
   if (!arr) {
     return null;
   }
@@ -67,21 +67,15 @@ function parseArtifactBrief(arr) {
   // making a guess - first level is for different artifact types, second index would allow for
   // extra data for that artifact type
 
-  function decodeArtifactArray(arr) {
-    var result = {};
-    for (var i = 0; i < arr.length; i++) {
-      // we'll use the type as the key - and store any additional array values as the value
-      // that will be an empty array for now, so only object keys are useful data
-      result[arr[i][0]] = arr[i].slice(1);
-    }
-    return result;
-  }
+  // we'll use the type as the key - and store any additional array values as the value
+  // that will be an empty array for now, so only object keys are useful data
+  const decodeArtifactArray = (entries) => Object.fromEntries(entries.map(([type, ...values]) => [type, values]));
 
   return {
     fragment: decodeArtifactArray(arr[0]),
     target: decodeArtifactArray(arr[1]),
   };
-}
+};
 
 /**
  * Parses an artifact detail array into an object.
@@ -92,7 +86,7 @@ function parseArtifactBrief(arr) {
  * @param {Array} arr - The artifact detail array.
  * @returns {Object|null} Parsed artifact detail object or null if the input is falsy.
  */
-function parseArtifactDetail(arr) {
+const parseArtifactDetail = (arr) => {
   if (!arr) {
     return null;
   }
@@ -105,7 +99,7 @@ function parseArtifactDetail(arr) {
     displayName: arr[1],
     fragments: arr[2],
   };
-}
+};
 
 /**
  * Parses a history detail bit array into an object.
@@ -116,18 +110,16 @@ function parseArtifactDetail(arr) {
  * @param {number} bitarray - The history detail bit array.
  * @returns {Object} Parsed history detail object.
  */
-function parseHistoryDetail(bitarray) {
-  return {
-    _raw: bitarray,
-    visited: !!(bitarray & 1),
-    captured: !!(bitarray & 2),
-    scoutControlled: !!(bitarray & 4),
-  };
-}
+const parseHistoryDetail = (bitarray) => ({
+  _raw: bitarray,
+  visited: !!(bitarray & 1),
+  captured: !!(bitarray & 2),
+  scoutControlled: !!(bitarray & 4),
+});
 
 // there's also a 'placeholder' portal - generated from the data in links/fields. only has team/lat/lng
 
-var CORE_PORTAL_DATA_LENGTH = 4;
+const CORE_PORTAL_DATA_LENGTH = 4;
 
 /**
  * Parses the core portal data from an array.
@@ -138,18 +130,16 @@ var CORE_PORTAL_DATA_LENGTH = 4;
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the core data of a portal.
  */
-function corePortalData(a) {
-  return {
-    // a[0] == type (always 'p')
-    team: a[1],
-    latE6: a[2],
-    lngE6: a[3],
-  };
-}
+const corePortalData = (a) => ({
+  // a[0] == type (always 'p')
+  team: a[1],
+  latE6: a[2],
+  lngE6: a[3],
+});
 
-var SUMMARY_PORTAL_DATA_LENGTH = 14;
-var DETAILED_PORTAL_DATA_LENGTH = SUMMARY_PORTAL_DATA_LENGTH + 4;
-var EXTENDED_PORTAL_DATA_LENGTH = DETAILED_PORTAL_DATA_LENGTH + 1;
+const SUMMARY_PORTAL_DATA_LENGTH = 14;
+const DETAILED_PORTAL_DATA_LENGTH = SUMMARY_PORTAL_DATA_LENGTH + 4;
+const EXTENDED_PORTAL_DATA_LENGTH = DETAILED_PORTAL_DATA_LENGTH + 1;
 
 /**
  * Parses the summary portal data from an array.
@@ -160,20 +150,18 @@ var EXTENDED_PORTAL_DATA_LENGTH = DETAILED_PORTAL_DATA_LENGTH + 1;
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the summary data of a portal.
  */
-function summaryPortalData(a) {
-  return {
-    level: a[4],
-    health: a[5],
-    resCount: a[6],
-    image: a[7],
-    title: a[8],
-    ornaments: a[9],
-    mission: a[10],
-    mission50plus: a[11],
-    artifactBrief: parseArtifactBrief(a[12]),
-    timestamp: a[13],
-  };
-}
+const summaryPortalData = (a) => ({
+  level: a[4],
+  health: a[5],
+  resCount: a[6],
+  image: a[7],
+  title: a[8],
+  ornaments: a[9],
+  mission: a[10],
+  mission50plus: a[11],
+  artifactBrief: parseArtifactBrief(a[12]),
+  timestamp: a[13],
+});
 
 /**
  * Parses the detailed portal data from an array.
@@ -184,14 +172,12 @@ function summaryPortalData(a) {
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the detailed data of a portal.
  */
-function detailsPortalData(a) {
-  return {
-    mods: a[SUMMARY_PORTAL_DATA_LENGTH].map(parseMod),
-    resonators: a[SUMMARY_PORTAL_DATA_LENGTH + 1].map(parseResonator),
-    owner: a[SUMMARY_PORTAL_DATA_LENGTH + 2],
-    artifactDetail: parseArtifactDetail(a[SUMMARY_PORTAL_DATA_LENGTH + 3]),
-  };
-}
+const detailsPortalData = (a) => ({
+  mods: a[SUMMARY_PORTAL_DATA_LENGTH].map(parseMod),
+  resonators: a[SUMMARY_PORTAL_DATA_LENGTH + 1].map(parseResonator),
+  owner: a[SUMMARY_PORTAL_DATA_LENGTH + 2],
+  artifactDetail: parseArtifactDetail(a[SUMMARY_PORTAL_DATA_LENGTH + 3]),
+});
 
 /**
  * Parses the extended portal data from an array.
@@ -201,11 +187,9 @@ function detailsPortalData(a) {
  * @param {Array} a - The portal data array.
  * @returns {Object} An object containing the extended data of a portal.
  */
-function extendedPortalData(a) {
-  return {
-    history: parseHistoryDetail(a[DETAILED_PORTAL_DATA_LENGTH] || 0),
-  };
-}
+const extendedPortalData = (a) => ({
+  history: parseHistoryDetail(a[DETAILED_PORTAL_DATA_LENGTH] || 0),
+});
 
 // lengths of the portal array expected at each level of details
 const dataLen = {
@@ -225,7 +209,7 @@ const dataLen = {
  *                                        Can be 'core', 'summary', 'detailed', 'extended', or 'anyknown'.
  * @returns {Object} An object containing decoded portal data.
  */
-const decode = function (a, details) {
+const decode = (a, details) => {
   if (!a) {
     log.warn('Argument not specified');
     return;
@@ -235,30 +219,29 @@ const decode = function (a, details) {
     throw new Error('IITC.portal.decode: not a portal');
   }
 
-  details = details || 'anyknown';
-  var expected = dataLen[details];
-  if (expected.indexOf(a.length) === -1) {
-    log.warn('Unexpected portal data length: ' + a.length + ' (' + details + ')');
+  details ||= 'anyknown';
+  if (!dataLen[details].includes(a.length)) {
+    log.warn(`Unexpected portal data length: ${a.length} (${details})`);
   }
 
-  var data = corePortalData(a);
+  const data = corePortalData(a);
 
   if (a.length >= SUMMARY_PORTAL_DATA_LENGTH) {
-    $.extend(data, summaryPortalData(a));
+    Object.assign(data, summaryPortalData(a));
   }
 
   if (a.length >= DETAILED_PORTAL_DATA_LENGTH) {
     if (a[SUMMARY_PORTAL_DATA_LENGTH]) {
-      $.extend(data, detailsPortalData(a));
+      Object.assign(data, detailsPortalData(a));
     } else if (details === 'detailed') {
       log.warn('Portal details missing');
     }
   }
 
   if (a.length >= EXTENDED_PORTAL_DATA_LENGTH || details === 'extended' || details === 'detailed') {
-    $.extend(data, extendedPortalData(a));
-    if (data.history && data.history.captured && !data.history.visited) {
-      log.warn('Inconsistent history data found in portal "' + data.title + '"');
+    Object.assign(data, extendedPortalData(a));
+    if (data.history.captured && !data.history.visited) {
+      log.warn(`Inconsistent history data found in portal "${data.title}"`);
     }
   }
 
