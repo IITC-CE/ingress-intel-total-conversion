@@ -201,13 +201,44 @@ const dataLen = {
 };
 
 /**
+ * Portal data decoded by {@link IITC.portal.decode}. The core fields are always there; the summary ones come
+ * with a summary or a longer array, the detailed ones with portal details, and `history` with portal details
+ * or extended data
+ *
+ * @memberof IITC.portal
+ * @typedef {Object} PortalData
+ * @property {string} team - Team as sent by the server, such as `E`, `R` or `N`
+ * @property {number} latE6 - Latitude multiplied by 1e6
+ * @property {number} lngE6 - Longitude multiplied by 1e6
+ * @property {number} [level] - Portal level
+ * @property {number} [health] - Health, in percent
+ * @property {number} [resCount] - Number of resonators
+ * @property {string} [image] - URL of the portal image
+ * @property {string} [title] - Portal title
+ * @property {string[]} [ornaments] - IDs of the ornaments on the portal, see {@link IITC.ornaments}
+ * @property {boolean} [mission] - Whether a mission starts at the portal
+ * @property {boolean} [mission50plus] - Whether 50 or more missions start at the portal
+ * @property {?{fragment: Object<string, Array>, target: Object<string, Array>}} [artifactBrief] - Artifact
+ *           types with fragments at the portal and the ones that target it
+ * @property {number} [timestamp] - Server timestamp of the data, in milliseconds
+ * @property {Array<?{owner: string, name: string, rarity: string, stats: Object<string, string>}>} [mods] - Mods,
+ *           null for an empty slot
+ * @property {Array<?{owner: string, level: number, energy: number}>} [resonators] - Resonators
+ * @property {string} [owner] - Agent who owns the portal
+ * @property {?{type: string, displayName: string, fragments: number[]}} [artifactDetail] - Artifact fragments
+ *           at the portal
+ * @property {{_raw: number, visited: boolean, captured: boolean, scoutControlled: boolean}} [history] - Agent's
+ *           history at the portal
+ */
+
+/**
  * Decodes an array of portal data into a more detailed object format.
  *
  * @memberof IITC.portal
  * @param {Array} a - Array containing portal data.
  * @param {string} [details='anyknown'] - The level of detail to decode.
  *                                        Can be 'core', 'summary', 'detailed', 'extended', or 'anyknown'.
- * @returns {Object} An object containing decoded portal data.
+ * @returns {IITC.portal.PortalData|undefined} An object containing decoded portal data, nothing without an array
  * @throws {Error} When the array is not a portal or `details` is none of the levels above
  */
 const decode = (a, details) => {
