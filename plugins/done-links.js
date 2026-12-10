@@ -5,7 +5,7 @@
 // @description    A companion to the Cross Links plugin. Highlights any links that match existing draw-tools line/polygon edges
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   {
@@ -169,7 +169,7 @@ var setup = function () {
   window.plugin.doneLinks.createLayer();
 
   // events
-  window.addHook('pluginDrawTools', function (e) {
+  IITC.hooks.on('pluginDrawTools', function (e) {
     if (e.event === 'layerCreated') {
       // we can just test the new layer in this case
       window.plugin.doneLinks.testAllLinksAgainstLayer(e.layer);
@@ -179,6 +179,6 @@ var setup = function () {
     }
   });
 
-  window.addHook('linkAdded', window.plugin.doneLinks.onLinkAdded);
-  window.addHook('mapDataRefreshEnd', window.plugin.doneLinks.onMapDataRefreshEnd);
+  IITC.hooks.on('linkAdded', window.plugin.doneLinks.onLinkAdded);
+  IITC.hooks.on('mapDataRefreshEnd', window.plugin.doneLinks.onMapDataRefreshEnd);
 };

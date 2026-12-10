@@ -5,6 +5,7 @@ import sinon from 'sinon';
 /* global IITC */
 /* eslint-disable no-unused-expressions */
 
+await import('../core/code/hooks.js');
 await import('../core/code/utils.js');
 await import('../core/code/comm.js');
 await import('../core/code/statusbar.js');
@@ -132,19 +133,19 @@ describe('chat.addNickname / nicknameClicked', () => {
   });
 
   it('strips a leading @ and inserts the nick when the hook allows it', () => {
-    sinon.stub(window, 'runHooks').returns(true);
+    sinon.stub(IITC.hooks, 'fire').returns(true);
     const event = { preventDefault: sinon.spy(), stopPropagation: sinon.spy() };
 
     const result = chat.nicknameClicked(event, '@Bob');
 
-    expect(window.runHooks.calledWith('nicknameClicked', sinon.match({ nickname: 'Bob' }))).to.be.true;
+    expect(IITC.hooks.fire.calledWith('nicknameClicked', sinon.match({ nickname: 'Bob' }))).to.be.true;
     expect(document.getElementById('chattext').value).to.equal('@Bob ');
     expect(event.preventDefault.calledOnce).to.be.true;
     expect(result).to.be.false;
   });
 
   it('does not insert the nick when the hook is cancelled', () => {
-    sinon.stub(window, 'runHooks').returns(false);
+    sinon.stub(IITC.hooks, 'fire').returns(false);
     const event = { preventDefault: sinon.spy(), stopPropagation: sinon.spy() };
 
     chat.nicknameClicked(event, 'Bob');

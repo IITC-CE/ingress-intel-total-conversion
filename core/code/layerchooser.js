@@ -1,6 +1,6 @@
 'use strict';
 
-/* global L, log -- eslint */
+/* global IITC, L, log -- eslint */
 
 /**
  * Represents a control for selecting layers on the map. It extends the Leaflet's L.Control.Layers class.
@@ -354,7 +354,7 @@ var LayerChooser = L.Control.Layers.extend({
       return;
     }
     var isDark = active.isDark !== false; // default to dark
-    window.runHooks('baseLayerChanged', { name: active.name, layer: active.layer, isDark: isDark });
+    IITC.hooks.fire('baseLayerChanged', { name: active.name, layer: active.layer, isDark: isDark });
   },
 
   /**

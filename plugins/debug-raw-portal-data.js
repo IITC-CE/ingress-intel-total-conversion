@@ -30,7 +30,7 @@ var changelog = [
 window.plugin.rawdata = function () {};
 
 window.plugin.rawdata.setupCallback = function () {
-  window.addHook('portalDetailsUpdated', window.plugin.rawdata.addLink);
+  IITC.hooks.on('portalDetailsUpdated', window.plugin.rawdata.addLink);
 };
 
 window.plugin.rawdata.addLink = function () {

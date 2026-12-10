@@ -282,11 +282,11 @@ IITC.map.Request.prototype.refresh = function () {
   // store the parameters used for fetching the data. used to prevent unneeded refreshes after move/zoom
   this.fetchedDataParams = { bounds: dataBounds, mapZoom: mapZoom, dataZoom: dataZoom };
 
-  window.runHooks('mapDataRefreshStart', { bounds: bounds, mapZoom: mapZoom, dataZoom: dataZoom, minPortalLevel: tileParams.level, tileBounds: dataBounds });
+  IITC.hooks.fire('mapDataRefreshStart', { bounds: bounds, mapZoom: mapZoom, dataZoom: dataZoom, minPortalLevel: tileParams.level, tileBounds: dataBounds });
 
   this.renderer.startRenderPass(dataBounds);
 
-  window.runHooks('mapDataEntityInject', { callback: this.renderer.processGameEntities.bind(this.renderer) });
+  IITC.hooks.fire('mapDataEntityInject', { callback: this.renderer.processGameEntities.bind(this.renderer) });
 
   log.debug(
     `requesting data tiles at zoom ${dataZoom} (L${tileParams.level}+ portals, ${tileParams.tilesPerEdge} tiles per global edge), map zoom is ${mapZoom}`
@@ -358,7 +358,7 @@ IITC.map.Request.prototype.refresh = function () {
 
   // technically a request hasn't actually finished - however, displayed portal data has been refreshed
   // so as far as plugins are concerned, it should be treated as a finished request
-  window.runHooks('requestFinished', { success: true });
+  IITC.hooks.fire('requestFinished', { success: true });
 
   log.debug('done request preparation (cleared out-of-bounds and invalid for zoom, and rendered cached data)');
 
@@ -579,14 +579,14 @@ IITC.map.Request.prototype.handleResponse = function (data, tiles, success) {
         this.debugTiles.setState(id, 'retrying');
       }
 
-      window.runHooks('requestFinished', { success: false });
+      IITC.hooks.fire('requestFinished', { success: false });
     } else {
       for (const id of tiles) {
         errorTiles.push(id);
         this.debugTiles.setState(id, 'request-fail');
       }
 
-      window.runHooks('requestFinished', { success: false });
+      IITC.hooks.fire('requestFinished', { success: false });
     }
     unaccountedTiles = [];
   } else {
@@ -626,7 +626,7 @@ IITC.map.Request.prototype.handleResponse = function (data, tiles, success) {
       }
     }
 
-    window.runHooks('requestFinished', { success: true });
+    IITC.hooks.fire('requestFinished', { success: true });
   }
 
   // set the queue delay based on any errors or timeouts
@@ -814,7 +814,7 @@ IITC.map.Request.prototype.processRenderQueue = function () {
 
     log.debug(`finished requesting data! (took ${duration} seconds to complete)`);
 
-    window.runHooks('mapDataRefreshEnd', {});
+    IITC.hooks.fire('mapDataRefreshEnd', {});
 
     const longStatus =
       `Tiles: ${this.cachedTileCount} cached, ` +

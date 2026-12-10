@@ -93,7 +93,7 @@ window.plugin.playerTracker.setup = function () {
   }
   window.plugin.playerTracker.playerPopup = new L.Popup({ offset: new L.Point([1, -34]), maxWidth: 400, className: 'plugin-player-tracker-leaflet-popup' });
 
-  window.addHook('publicChatDataAvailable', window.plugin.playerTracker.handleData);
+  IITC.hooks.on('publicChatDataAvailable', window.plugin.playerTracker.handleData);
 
   window.map.on('zoomend', function () {
     window.plugin.playerTracker.zoomListener();
@@ -766,8 +766,8 @@ window.plugin.playerTracker.onSearch = function (query) {
 };
 
 window.plugin.playerTracker.setupUserSearch = function () {
-  window.addHook('nicknameClicked', window.plugin.playerTracker.onNicknameClicked);
-  window.addHook('search', window.plugin.playerTracker.onSearch);
+  IITC.hooks.on('nicknameClicked', window.plugin.playerTracker.onNicknameClicked);
+  IITC.hooks.on('search', window.plugin.playerTracker.onSearch);
 };
 
 var setup = window.plugin.playerTracker.setup;

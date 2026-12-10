@@ -64,7 +64,7 @@ window.show = function (id) {
 
   if (changed) {
     window.hideall();
-    window.runHooks('paneChanged', id);
+    IITC.hooks.fire('paneChanged', id);
   }
 
   window._applyPane(id);

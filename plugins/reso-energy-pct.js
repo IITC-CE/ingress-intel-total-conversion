@@ -5,6 +5,7 @@
 // @description    Show resonator energy percentage on resonator energy bar in portal details panel.
 
 /* exported setup, changelog --eslint */
+/* global IITC -- eslint */
 
 var changelog = [
   {
@@ -45,5 +46,5 @@ window.plugin.resoEnergyPctInPortalDetail.updateMeter = function () {
 };
 
 var setup = function () {
-  window.addHook('portalDetailsUpdated', window.plugin.resoEnergyPctInPortalDetail.updateMeter);
+  IITC.hooks.on('portalDetailsUpdated', window.plugin.resoEnergyPctInPortalDetail.updateMeter);
 };

@@ -44,7 +44,7 @@ window.artifact.setup = function () {
     action: window.artifact.showArtifactList,
   });
 
-  window.addHook('mapDataEntityInject', window.artifact.entityInject);
+  IITC.hooks.on('mapDataEntityInject', window.artifact.entityInject);
 };
 
 /**
@@ -110,7 +110,7 @@ window.artifact.processData = function (data) {
   window.artifact.clearData();
 
   window.artifact.processResult(data.result);
-  window.runHooks('artifactsUpdated', { old: oldArtifacts, new: window.artifact.entities });
+  IITC.hooks.fire('artifactsUpdated', { old: oldArtifacts, new: window.artifact.entities });
 
   // redraw the artifact layer
   window.artifact.updateLayer();

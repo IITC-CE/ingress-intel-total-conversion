@@ -5,7 +5,7 @@
 // @description    Shows the maximum range of attack by the portals.
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   { version: '0.1.9', changes: ['Fix range circle not updating when portals change'] },
@@ -132,7 +132,7 @@ var setup = function () {
     window.layerChooser.addOverlay(window.plugin.zaprange.zapLayerResHolderGroup, 'Zaprange Resistance');
   }
 
-  window.addHook('portalAdded', window.plugin.zaprange.portalAdded);
+  IITC.hooks.on('portalAdded', window.plugin.zaprange.portalAdded);
 
   window.map.on('zoomend', window.plugin.zaprange.showOrHide);
 

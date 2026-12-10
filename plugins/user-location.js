@@ -5,7 +5,7 @@
 // @description    Show user location marker on map
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 const changelog = [
   { version: '0.3.1', changes: ['Refactoring: update Leaflet API usage'] },
@@ -77,7 +77,7 @@ window.plugin.userLocation.setup = function () {
   window.plugin.userLocation.initBrowserGeolocation().then();
 
   // HOOK: fired when the marker is drawn the first time
-  window.runHooks('pluginUserLocation', { event: 'setup', data: window.plugin.userLocation.user });
+  IITC.hooks.fire('pluginUserLocation', { event: 'setup', data: window.plugin.userLocation.user });
 };
 
 // Capability detection
@@ -224,7 +224,7 @@ window.plugin.userLocation.onLocationChange = function (lat, lng) {
   }
 
   // HOOK: fired when the marker location is changed
-  window.runHooks('pluginUserLocation', { event: 'onLocationChange', data: user });
+  IITC.hooks.fire('pluginUserLocation', { event: 'onLocationChange', data: user });
 };
 
 window.plugin.userLocation.onOrientationChange = function (direction) {
@@ -254,7 +254,7 @@ window.plugin.userLocation.onOrientationChange = function (direction) {
   }
 
   // HOOK: fired when the marker direction is changed
-  window.runHooks('pluginUserLocation', { event: 'onOrientationChange', data: user });
+  IITC.hooks.fire('pluginUserLocation', { event: 'onOrientationChange', data: user });
 };
 
 window.plugin.userLocation.getUser = function () {

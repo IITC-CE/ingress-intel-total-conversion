@@ -237,12 +237,12 @@ showLinkedPortal.removePreview = function () {
 };
 
 function setup() {
-  window.addHook('portalSelected', function (data) {
+  IITC.hooks.on('portalSelected', function (data) {
     var sel = data.selectedPortalGuid;
     var unsel = data.unselectedPortalGuid;
     lastPortal = sel !== unsel ? unsel : lastPortal;
   });
 
-  window.addHook('portalDetailsUpdated', showLinkedPortal.portalDetail);
+  IITC.hooks.on('portalDetailsUpdated', showLinkedPortal.portalDetail);
   $('<style>').prop('type', 'text/css').html('@include_string:linked-portals-show.css@').appendTo('head');
 }

@@ -16,7 +16,7 @@
  * @param {Object} query - The search query object.
  * @fires hook#search
  */
-window.addHook('search', (query) => {
+IITC.hooks.on('search', (query) => {
   const term = query.term.toLowerCase();
 
   for (const [guid, portal] of Object.entries(window.portals)) {
@@ -36,7 +36,7 @@ window.addHook('search', (query) => {
  * @param {Object} query - The search query object.
  * @fires hook#search
  */
-window.addHook('search', (query) => {
+IITC.hooks.on('search', (query) => {
   const added = new Set();
 
   // Regular expression for decimal coordinates
@@ -98,7 +98,7 @@ window.addHook('search', (query) => {
  * @param {Object} query - The search query object.
  * @fires hook#search
  */
-window.addHook('search', async (query) => {
+IITC.hooks.on('search', async (query) => {
   if (!query.confirmed) return;
 
   const mapBounds = window.map.getBounds();
@@ -178,7 +178,7 @@ window.addHook('search', async (query) => {
  * @param {Object} query - The search query object.
  * @fires hook#search
  */
-window.addHook('search', async (query) => {
+IITC.hooks.on('search', async (query) => {
   const guidRegex = /[0-9a-f]{32}\.[0-9a-f]{2}/;
   const match = query.term.match(guidRegex);
 

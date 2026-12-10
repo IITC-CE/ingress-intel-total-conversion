@@ -44,8 +44,8 @@ window.plugin.guessPlayerLevels.setupCallback = function () {
     title: 'Show player level guesses based on resonator placement in displayed portals',
     action: window.plugin.guessPlayerLevels.guess,
   });
-  window.addHook('portalDetailLoaded', window.plugin.guessPlayerLevels.extractPortalData);
-  window.addHook('publicChatDataAvailable', window.plugin.guessPlayerLevels.extractChatData);
+  IITC.hooks.on('portalDetailLoaded', window.plugin.guessPlayerLevels.extractPortalData);
+  IITC.hooks.on('publicChatDataAvailable', window.plugin.guessPlayerLevels.extractChatData);
 };
 
 // This function is intended to be called by other plugins

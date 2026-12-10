@@ -912,7 +912,7 @@ var setup = function () {
   pendingRegistrations.splice(0).forEach((args) => window.plugin.sync.registerMapForSync(...args));
 
   // lets plugins that ran before this one was loaded register their fields
-  window.runHooks('pluginSyncReady');
+  IITC.hooks.fire('pluginSyncReady');
 };
 
 setup.priority = 'high';

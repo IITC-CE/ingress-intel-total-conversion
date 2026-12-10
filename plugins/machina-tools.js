@@ -808,12 +808,12 @@ function setupLayers() {
 }
 
 function setupHooks() {
-  window.addHook('portalDetailsUpdated', machinaTools.onPortalDetailsUpdated);
+  IITC.hooks.on('portalDetailsUpdated', machinaTools.onPortalDetailsUpdated);
   // Hook the portalAdded event so that we can adjust circles.
-  window.addHook('portalAdded', machinaTools.portalAdded);
-  window.addHook('portalRemoved', machinaTools.portalRemoved);
-  window.addHook('linkAdded', machinaTools.linkAdded);
-  window.addHook('mapDataRefreshEnd', machinaTools.mapDataRefreshEnd);
+  IITC.hooks.on('portalAdded', machinaTools.portalAdded);
+  IITC.hooks.on('portalRemoved', machinaTools.portalRemoved);
+  IITC.hooks.on('linkAdded', machinaTools.linkAdded);
+  IITC.hooks.on('mapDataRefreshEnd', machinaTools.mapDataRefreshEnd);
 
   // Add a hook to trigger the showOrHide method when the map finishes zooming or reloads.
   window.map.on('zoomend', machinaTools.zoomEnded);
@@ -897,7 +897,7 @@ var setup = function () {
 function loadExternals() {
   try {
     // eslint-disable-next-line
-   '@include_raw:external/turf-union.js@';
+    '@include_raw:external/turf-union.js@';
   } catch (e) {
     console.error('loading externals failed');
     throw e;

@@ -55,7 +55,7 @@ class Query {
     this.results = [];
     this.resultsView = new IITC.search.QueryResultsView(term, confirmed);
 
-    window.runHooks('search', this);
+    IITC.hooks.fire('search', this);
   }
 
   /**

@@ -5,6 +5,7 @@
 // @description    Cache the details of recently viewed portals and use this to populate the map when possible
 
 /* exported setup, changelog --eslint */
+/* global IITC -- eslint */
 
 var changelog = [
   {
@@ -49,8 +50,8 @@ window.plugin.cachePortalDetailsOnMap.entityInject = function (data) {
 window.plugin.cachePortalDetailsOnMap.setup = function () {
   window.plugin.cachePortalDetailsOnMap.cache = {};
 
-  window.addHook('portalDetailLoaded', window.plugin.cachePortalDetailsOnMap.portalDetailLoaded);
-  window.addHook('mapDataEntityInject', window.plugin.cachePortalDetailsOnMap.entityInject);
+  IITC.hooks.on('portalDetailLoaded', window.plugin.cachePortalDetailsOnMap.portalDetailLoaded);
+  IITC.hooks.on('mapDataEntityInject', window.plugin.cachePortalDetailsOnMap.entityInject);
 };
 
 var setup = window.plugin.cachePortalDetailsOnMap.setup;

@@ -74,7 +74,7 @@ const handleResponseSuccess = function (deferred, guid, data, prefetch) {
   const portal = IITC.map.request.renderer.createPortalEntity(ent, 'detailed');
 
   deferred.resolve(portal.options.data);
-  window.runHooks('portalDetailLoaded', { guid: guid, success: true, details: portal.options.data, ent: ent, portal: portal });
+  IITC.hooks.fire('portalDetailLoaded', { guid: guid, success: true, details: portal.options.data, ent: ent, portal: portal });
 
   // prefetch portal image
   if (prefetch && portal.options.data.image) {
@@ -88,7 +88,7 @@ const handleResponseFailure = function (deferred, guid, data) {
     doRequest(deferred, guid);
   } else {
     deferred.reject();
-    window.runHooks('portalDetailLoaded', { guid: guid, success: false });
+    IITC.hooks.fire('portalDetailLoaded', { guid: guid, success: false });
   }
 };
 

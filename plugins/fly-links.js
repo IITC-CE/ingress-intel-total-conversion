@@ -5,7 +5,7 @@
 // @description    Calculate how to link the portals to create the largest tidy set of nested fields. Enable from the layer chooser.
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   { version: '0.5.4', changes: ['Refactoring: update Leaflet API usage'] },
@@ -386,7 +386,7 @@ function setup() {
   flyLinks.linksLayerGroup.on('add', update);
   flyLinks.fieldsLayerGroup.on('add', update);
 
-  window.addHook('mapDataRefreshEnd', function () {
+  IITC.hooks.on('mapDataRefreshEnd', function () {
     flyLinks.updateLayer();
   });
 

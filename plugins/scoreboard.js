@@ -175,7 +175,7 @@ function displayScoreboard() {
 function setup() {
   if (window.useAppPanes()) {
     window.app.addPane('plugin-Scoreboard', 'Scoreboard', 'scoreboard');
-    window.addHook('paneChanged', function (pane) {
+    IITC.hooks.on('paneChanged', function (pane) {
       if (pane === 'plugin-Scoreboard') {
         displayScoreboard();
       } else {

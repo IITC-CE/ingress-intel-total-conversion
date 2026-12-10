@@ -291,7 +291,7 @@ IITC.map.Renderer.prototype.deletePortalEntity = function (guid) {
     window.ornaments.removePortal(p);
     this.removePortalFromMapLayer(p);
     delete window.portals[guid];
-    window.runHooks('portalRemoved', { portal: p, data: p.options.data });
+    IITC.hooks.fire('portalRemoved', { portal: p, data: p.options.data });
   }
 };
 
@@ -307,7 +307,7 @@ IITC.map.Renderer.prototype.deleteLinkEntity = function (guid) {
     const l = window.links[guid];
     l.remove();
     delete window.links[guid];
-    window.runHooks('linkRemoved', { link: l, data: l.options.data });
+    IITC.hooks.fire('linkRemoved', { link: l, data: l.options.data });
   }
 };
 
@@ -323,7 +323,7 @@ IITC.map.Renderer.prototype.deleteFieldEntity = function (guid) {
     const f = window.fields[guid];
     f.remove();
     delete window.fields[guid];
-    window.runHooks('fieldRemoved', { field: f, data: f.options.data });
+    IITC.hooks.fire('fieldRemoved', { field: f, data: f.options.data });
   }
 };
 
@@ -462,7 +462,7 @@ IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
       }
     }
 
-    window.runHooks('portalAdded', { portal: marker, previousData: previousData });
+    IITC.hooks.fire('portalAdded', { portal: marker, previousData: previousData });
   } else {
     marker = IITC.portal.marker.create(latlng, data);
 
@@ -477,7 +477,7 @@ IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
       }
     }
 
-    window.runHooks('portalAdded', { portal: marker });
+    IITC.hooks.fire('portalAdded', { portal: marker });
 
     window.portals[data.guid] = marker;
   }
@@ -550,7 +550,7 @@ IITC.map.Renderer.prototype.createFieldEntity = function (ent) {
     data: data,
   });
 
-  window.runHooks('fieldAdded', { field: poly });
+  IITC.hooks.fire('fieldAdded', { field: poly });
 
   window.fields[ent[0]] = poly;
 
@@ -617,7 +617,7 @@ IITC.map.Renderer.prototype.createLinkEntity = function (ent) {
     data: data,
   });
 
-  window.runHooks('linkAdded', { link: poly });
+  IITC.hooks.fire('linkAdded', { link: poly });
 
   window.links[ent[0]] = poly;
 

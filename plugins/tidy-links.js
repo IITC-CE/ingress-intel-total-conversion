@@ -5,7 +5,7 @@
 // @description    Calculate how to link the portals to create a reasonably tidy set of links/fields. Enable from the layer chooser. (former `Max Links`)
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   {
@@ -139,13 +139,13 @@ function setup() {
   tidyLinks.layer = new L.LayerGroup([])
     .on('add', function () {
       tidyLinks.update();
-      window.addHook('mapDataRefreshEnd', tidyLinks.update);
+      IITC.hooks.on('mapDataRefreshEnd', tidyLinks.update);
       if (window.plugin.drawTools && window.plugin.drawTools.filterEvents) {
         window.plugin.drawTools.filterEvents.on('changed', tidyLinks.update);
       }
     })
     .on('remove', function () {
-      window.removeHook('mapDataRefreshEnd', tidyLinks.update);
+      IITC.hooks.off('mapDataRefreshEnd', tidyLinks.update);
       if (window.plugin.drawTools && window.plugin.drawTools.filterEvents) {
         window.plugin.drawTools.filterEvents.off('changed', tidyLinks.update);
       }

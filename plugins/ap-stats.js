@@ -42,8 +42,8 @@ window.plugin.compAPStats.setupCallback = function () {
   window.plugin.compAPStats.update(false);
 
   // make the value update when the map data updates
-  window.addHook('mapDataRefreshEnd', window.plugin.compAPStats.mapDataRefreshEnd);
-  window.addHook('requestFinished', window.plugin.compAPStats.requestFinished);
+  IITC.hooks.on('mapDataRefreshEnd', window.plugin.compAPStats.mapDataRefreshEnd);
+  IITC.hooks.on('requestFinished', window.plugin.compAPStats.requestFinished);
 };
 
 window.plugin.compAPStats.mapDataRefreshEnd = function () {

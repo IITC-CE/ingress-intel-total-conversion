@@ -5,7 +5,7 @@
 // @description    Add a 20m range around portals and drawn markers, to aid Wayfarer portals submissions
 
 /* exported setup, changelog --eslint */
-/* global L -- eslint */
+/* global IITC, L -- eslint */
 
 var changelog = [
   {
@@ -133,7 +133,7 @@ var setup = function () {
   // --- Event Hooks ---
 
   // Hook for when portals are added to the map
-  window.addHook('portalAdded', window.plugin.wayfarerrange.portalAdded);
+  IITC.hooks.on('portalAdded', window.plugin.wayfarerrange.portalAdded);
 
   // Hook for zoom level changes to show/hide the layer
   window.map.on('zoomend', window.plugin.wayfarerrange.showOrHide);
@@ -168,7 +168,7 @@ var setup = function () {
       }
     };
 
-    window.addHook('pluginDrawTools', function (e) {
+    IITC.hooks.on('pluginDrawTools', function (e) {
       switch (e.event) {
         case 'layerCreated':
           // A new marker was drawn, add a circle just for it.

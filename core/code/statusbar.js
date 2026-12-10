@@ -151,12 +151,12 @@ IITC.statusbar.init = function () {
   }
 
   // Set up portal selection hook - initial update with basic data
-  window.addHook('portalSelected', (data) => {
+  IITC.hooks.on('portalSelected', (data) => {
     IITC.statusbar.portal.update(data);
   });
 
   // Add hook for portal detail loaded - update with full details when available
-  window.addHook('portalDetailLoaded', (data) => {
+  IITC.hooks.on('portalDetailLoaded', (data) => {
     if (data.success && data.guid === window.selectedPortal) {
       IITC.statusbar.portal.update({ selectedPortalGuid: data.guid });
     }

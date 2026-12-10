@@ -290,7 +290,7 @@ const renderToSidebar = function (portal) {
     // compatibility
     const data = IITC.portal.getSummaryData(details);
 
-    window.runHooks('portalDetailsUpdated', { guid: guid, portal: portal, portalDetails: details, portalData: data });
+    IITC.hooks.fire('portalDetailsUpdated', { guid: guid, portal: portal, portalDetails: details, portalData: data });
 
     IITC.portal.display.setIndicators(portal);
   }
@@ -455,7 +455,7 @@ const select = function (guid, event) {
 
   IITC.portal.display.setIndicators(newPortal);
 
-  window.runHooks('portalSelected', {
+  IITC.hooks.fire('portalSelected', {
     selectedPortalGuid: guid,
     unselectedPortalGuid: oldPortalGuid,
     event: event,
