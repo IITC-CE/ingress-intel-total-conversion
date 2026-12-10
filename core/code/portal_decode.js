@@ -208,6 +208,7 @@ const dataLen = {
  * @param {string} [details='anyknown'] - The level of detail to decode.
  *                                        Can be 'core', 'summary', 'detailed', 'extended', or 'anyknown'.
  * @returns {Object} An object containing decoded portal data.
+ * @throws {Error} When the array is not a portal or `details` is none of the levels above
  */
 const decode = (a, details) => {
   if (!a) {
@@ -220,6 +221,9 @@ const decode = (a, details) => {
   }
 
   details ||= 'anyknown';
+  if (!Object.hasOwn(dataLen, details)) {
+    throw new Error(`IITC.portal.decode: unknown details "${details}"`);
+  }
   if (!dataLen[details].includes(a.length)) {
     log.warn(`Unexpected portal data length: ${a.length} (${details})`);
   }

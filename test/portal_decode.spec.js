@@ -97,6 +97,10 @@ describe('IITC.portal.decode', () => {
   it('throws on an entity that is not a portal', () => {
     expect(() => decode(['l', 'E'])).to.throw('not a portal');
   });
+
+  it('throws on an unknown level of details', () => {
+    expect(() => decode(detailed(), 'detail')).to.throw('unknown details "detail"');
+  });
 });
 
 describe('window.decodeArray', () => {
