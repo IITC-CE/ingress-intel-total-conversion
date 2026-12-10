@@ -12,7 +12,7 @@ await import('../core/code/options_render.js');
 await import('../core/code/options_window.js');
 await import('../core/code/ornaments.js');
 
-const ornaments = window.ornaments;
+const ornaments = IITC.ornaments;
 const options = IITC.options;
 
 // redraws are batched into a microtask; a macrotask lets it run before counting
@@ -21,7 +21,7 @@ const redraws = async () => {
   return ornaments.reload.callCount;
 };
 
-describe('window.ornaments options', () => {
+describe('IITC.ornaments options', () => {
   let page;
   let replacedRunHooks;
 
@@ -374,5 +374,11 @@ describe('window.ornaments options', () => {
       { id: 'ap1', title: 'Anomaly (ap1)' },
       { id: 'sc5', title: 'sc5' },
     ]);
+  });
+});
+
+describe('window.ornaments', () => {
+  it('is an alias of IITC.ornaments', () => {
+    expect(window.ornaments).to.equal(IITC.ornaments);
   });
 });
