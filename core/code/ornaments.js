@@ -355,9 +355,7 @@ IITC.ornaments = {
         }
       }
 
-      const excluded = this.excludedOrnaments;
-      const byPrefix = excluded && !(excluded.length === 1 && excluded[0] === '') && excluded.some((prefix) => ornament.startsWith(prefix));
-      if (byPrefix || this.knownOrnaments[ornament]) {
+      if (this.isExcluded(ornament) || this.knownOrnaments[ornament]) {
         layer = this.layers['Excluded ornaments'];
       }
 

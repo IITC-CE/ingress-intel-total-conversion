@@ -158,6 +158,37 @@ describe('IITC.ornaments options', () => {
     });
   });
 
+  describe('map', () => {
+    it('puts the ornaments a prefix or a Hide mark hides on the layer of excluded ornaments', () => {
+      const replaced = { Icon: L.Icon, Marker: L.Marker, portal: IITC.portal };
+      L.Icon = class {};
+      L.Marker = class {
+        constructor(latlng, options) {
+          this.options = options;
+        }
+        addTo() {
+          return this;
+        }
+      };
+      IITC.portal = { marker: { scale: () => 1 } };
+      ornaments._portals = {};
+      ornaments.layers = { Ornaments: {}, 'Excluded ornaments': {} };
+      ornaments.excludedOrnaments = ['ap'];
+      ornaments.knownOrnaments = { sc5: true };
+      let markers;
+      try {
+        ornaments.addPortal({ options: { guid: 'a', data: { ornaments: ['ap1', 'sc5', 'peFRACK'] } }, getLatLng: () => ({}) });
+        markers = ornaments._portals.a;
+      } finally {
+        Object.assign(L, { Icon: replaced.Icon, Marker: replaced.Marker });
+        IITC.portal = replaced.portal;
+      }
+
+      const layerOf = (marker) => Object.keys(ornaments.layers).find((name) => ornaments.layers[name] === marker.options.layer);
+      expect(markers.map(layerOf)).to.deep.equal(['Excluded ornaments', 'Excluded ornaments', 'Ornaments']);
+    });
+  });
+
   describe('options page', () => {
     const repeat = () => page.blocks.find((block) => block.type === 'repeat');
     const hide = () => repeat().blocks[0];
