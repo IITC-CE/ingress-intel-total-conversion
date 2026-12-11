@@ -1,4 +1,4 @@
-/* global IITC, L, log -- eslint */
+/* global IITC, L, log, maplibregl -- eslint */
 
 /**
  * Namespace for the Leaflet map: setup, map options and the live map data request instance.
@@ -198,6 +198,27 @@ function createCartoLayers() {
     // requests the style and tiles again, with the key as it is now
     reload: function () {
       this._glMap?.setStyle(this.options.style, { diff: false });
+    },
+    // MapLibre centre taken from the layer point of the GL canvas centre, so it follows the whole-pixel origin
+    // Leaflet snaps its own layers to; map.getCenter() is exact during a pinch, and the two layers shake apart.
+    // The container is taken where _update places it and at the size it is given, as it may not be there yet
+    _glCenter: function () {
+      const topLeft = this._map.containerPointToLayerPoint([0, 0]).subtract(this._map.getSize().multiplyBy(this.options.padding)).round();
+      return this._map.layerPointToLatLng(topLeft.add(this.getSize().divideBy(2)));
+    },
+    // Leaflet moves the map inside requestAnimationFrame, so a repaint MapLibre schedules from there lands a frame
+    // behind the Leaflet layers; both methods draw at once instead
+    _transformGL: function (gl) {
+      const tr = gl._getTransformForUpdate();
+      tr.setCenter(maplibregl.LngLat.convert(this._glCenter()));
+      tr.setZoom(this._map.getZoom() - 1);
+      gl.transform.apply(tr);
+      gl._fireMoveEvents();
+      gl.redraw();
+    },
+    _pinchZoom: function () {
+      this._glMap.jumpTo({ zoom: this._map.getZoom() - 1, center: this._glCenter() });
+      this._glMap.redraw();
     },
     // MapLibre throws without WebGL: leave the layer inert and switch to another base layer
     _failInit: function (map, error) {
