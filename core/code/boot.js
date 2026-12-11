@@ -333,7 +333,7 @@ try {
   // eslint-disable-next-line
   '@include_raw:external/maplibre-gl.js@';
   // eslint-disable-next-line
-  '@include_raw:external/leaflet-maplibre-gl.js@';  
+  '@include_raw:external/leaflet-maplibre-gl.js@';
   // eslint-disable-next-line
   '@include_raw:external/oms.min.js@';
   L.CanvasIconLayer = (function (module) {

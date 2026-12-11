@@ -148,7 +148,7 @@ const CARTO_API_KEY = 'cb1_2d98_1_8c4c1ddaeb0a769373718043';
  * @memberof IITC.map
  * @inner
  * @private
- * @returns {Object.<String, L.TileLayer>} The layers by name
+ * @returns {Object.<String, L.MaplibreGL>} The layers by name
  */
 function createCartoLayers() {
   const layers = {};
@@ -257,6 +257,7 @@ function createCartoLayers() {
 
   return layers;
 }
+
 /**
  * Initializes and returns a collection of default basemap layers. The function creates a set of base layers
  * including CartoDB (both dark and light themes), and various Google Maps layers (Default Ingress Map, Roads,
