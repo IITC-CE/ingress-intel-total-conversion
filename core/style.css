@@ -1,9 +1,5 @@
 @import 'styles/printing.css'; /* not sure if this must be first */
-
-@import 'external/jquery-ui-1.14.2-resizable.css';
-@import 'external/leaflet.css';  /* <- must be loaded before styles/leaflet.css - fighting about layer-chooser-button */
 @import 'external/maplibre-gl.css';
-
 @import 'styles/leaflet.css';
 @import 'styles/chat.css';
 @import 'styles/sidebar.css';
@@ -12,7 +8,6 @@
 @import 'styles/popover.css';
 @import 'styles/options.css';
 @import 'styles/no_icons.css';
-
 
 /* general rules ******************************************************/
 
