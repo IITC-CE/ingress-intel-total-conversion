@@ -190,6 +190,10 @@ function createCartoLayers() {
         L.MaplibreGL.prototype.onRemove.call(this, map);
         if (map.attributionControl) map.attributionControl.removeAttribution(CARTO_ATTRIBUTION);
       }
+      // the next add builds a new container, sized and placed for the map as it is then
+      this._container = null;
+      // a zoom cut short by the removal never reaches zoomend
+      this._zooming = false;
     },
     // MapLibre throws without WebGL: leave the layer inert and switch to another base layer
     _failInit: function (map, error) {
