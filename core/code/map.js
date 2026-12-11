@@ -34,6 +34,13 @@ IITC.map.osmAttributionTemplate =
   '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>';
 
 /**
+ * Dialog content shown when a CARTO layer cannot start, with the `{error}` message
+ * @type {String}
+ * @memberof IITC.map
+ */
+IITC.map.cartoErrorTemplate = '<p>The CARTO maps are drawn with WebGL, which could not be started in this browser.</p><p>Error: {error}</p>';
+
+/**
  * Values for the `tooltipAnchor` option of a marker pin about 25×41 px anchored at its tip, as
  * `L.Icon.Default` and `L.DivIcon.ColoredSvg`: `pinHead` puts the tooltip beside the head of the pin,
  * `pinTip` beside the place the pin points at
@@ -157,6 +164,9 @@ function createCartoLayers() {
 
   const CARTO_ATTRIBUTION = IITC.map.osmAttributionTemplate;
 
+  // the base layer to return to when a CARTO layer cannot start: the last one shown that is not CARTO
+  let lastOtherBaseLayer = null;
+
   // Vector CARTO layer that manages its own attribution explicitly
   const CartoVectorLayer = L.MaplibreGL.extend({
     options: {
@@ -167,13 +177,49 @@ function createCartoLayers() {
       return null;
     },
     onAdd: function (map) {
-      L.MaplibreGL.prototype.onAdd.call(this, map);
+      try {
+        L.MaplibreGL.prototype.onAdd.call(this, map);
+      } catch (e) {
+        this._failInit(map, e);
+        return;
+      }
       if (map.attributionControl) map.attributionControl.addAttribution(CARTO_ATTRIBUTION);
     },
     onRemove: function (map) {
-      L.MaplibreGL.prototype.onRemove.call(this, map);
-      if (map.attributionControl) map.attributionControl.removeAttribution(CARTO_ATTRIBUTION);
+      if (this._glMap) {
+        L.MaplibreGL.prototype.onRemove.call(this, map);
+        if (map.attributionControl) map.attributionControl.removeAttribution(CARTO_ATTRIBUTION);
+      }
     },
+    // MapLibre throws without WebGL: leave the layer inert and switch to another base layer
+    _failInit: function (map, error) {
+      log.error('CARTO vector layer failed to start:', error);
+      map.off(this.getEvents(), this);
+      try {
+        // a map built before the failure still holds a WebGL context and listeners
+        this._glMap?.remove();
+      } catch (e) {
+        log.warn('CARTO vector layer could not be cleaned up:', e);
+      }
+      L.DomUtil.remove(this._container);
+      this._container = null;
+      this._glMap = null;
+
+      const layerChooser = window.layerChooser;
+      // either may have been taken out of the layer chooser by a plugin
+      const fallback = (lastOtherBaseLayer && layerChooser.getLayer(lastOtherBaseLayer)) || layerChooser.getLayer(DEFAULT_MAP);
+      let html = L.Util.template(IITC.map.cartoErrorTemplate, { error: IITC.utils.escapeHtml(error.message) });
+      if (fallback) html += `<p>Switched to <b>${IITC.utils.escapeHtml(layerChooser.layerInfo(fallback).name)}</b>.</p>`;
+      // after Leaflet has finished adding this layer
+      setTimeout(() => {
+        if (fallback) layerChooser.showLayer(fallback);
+        window.dialog({ title: 'CARTO map unavailable', html, id: 'carto-error' });
+      }, 0);
+    },
+  });
+
+  IITC.hooks.on('baseLayerChanged', ({ layer }) => {
+    if (!(layer instanceof CartoVectorLayer)) lastOtherBaseLayer = layer;
   });
 
   const make = (name, isDark) =>
