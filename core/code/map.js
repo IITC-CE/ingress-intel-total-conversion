@@ -155,12 +155,32 @@ function createCartoLayers() {
 
   const styleUrl = (name) => `https://basemaps.cartocdn.com/gl/${name}/style.json`;
 
+  const CARTO_ATTRIBUTION = IITC.map.osmAttributionTemplate;
+
+  // Vector CARTO layer that manages its own attribution explicitly
+  const CartoVectorLayer = L.MaplibreGL.extend({
+    options: {
+      attributionControl: false, // no MapLibre attribution box inside the GL canvas
+    },
+    // keep Leaflet's automatic layeradd/remove handling out of it
+    getAttribution: function () {
+      return null;
+    },
+    onAdd: function (map) {
+      L.MaplibreGL.prototype.onAdd.call(this, map);
+      if (map.attributionControl) map.attributionControl.addAttribution(CARTO_ATTRIBUTION);
+    },
+    onRemove: function (map) {
+      L.MaplibreGL.prototype.onRemove.call(this, map);
+      if (map.attributionControl) map.attributionControl.removeAttribution(CARTO_ATTRIBUTION);
+    },
+  });
+
   const make = (name, isDark) =>
-    L.maplibreGL({
+    new CartoVectorLayer({
       style: styleUrl(name),
       transformRequest,
-      attribution: IITC.map.osmAttributionTemplate,
-      isDark, // used by your baseLayerChanged hook
+      isDark,
     });
 
   layers['CartoDB Dark Matter'] = make('dark-matter-gl-style', true);
