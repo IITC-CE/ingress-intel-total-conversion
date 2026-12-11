@@ -145,10 +145,26 @@ const CARTO_API_KEY = 'cb1_2d98_1_8c4c1ddaeb0a769373718043';
  */
 function createCartoLayers() {
   const layers = {};
-  const url = () => {
-    const key = IITC.options.get('api-keys.carto').trim() || CARTO_API_KEY;
-    return `https://{s}.basemaps.cartocdn.com/{theme}/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}`;
+  const key = () => IITC.options.get('api-keys.carto').trim() || CARTO_API_KEY;
+
+  // add the key to every CARTO request (style.json, tiles.json, tiles, glyphs, sprites)
+  const transformRequest = (url) => {
+    if (!url.includes('cartocdn.com') || url.includes('key=')) return { url };
+    return { url: `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(key())}` };
   };
+
+  const styleUrl = (name) => `https://basemaps.cartocdn.com/gl/${name}/style.json`;
+
+  const make = (name, isDark) =>
+    L.maplibreGL({
+      style: styleUrl(name),
+      transformRequest,
+      attribution: IITC.map.osmAttributionTemplate,
+      isDark, // used by your baseLayerChanged hook
+    });
+
+  layers['CartoDB Dark Matter'] = make('dark-matter-gl-style', true);
+  layers['CartoDB Positron'] = make('positron-gl-style', false);
 
   IITC.options.extend('api-keys', 'carto', {
     title: 'CARTO',
@@ -159,18 +175,19 @@ function createCartoLayers() {
         key: 'carto',
         title: 'API key',
         description: 'For the CartoDB layers. Empty uses the key IITC comes with',
-        onChange: () => Object.values(layers).forEach((layer) => layer.setUrl(url())),
+        // reload the style so new requests pick up the new key (only for layers currently on the map)
+        onChange: () =>
+          Object.entries(layers).forEach(([name, layer]) => {
+            const gl = layer.getMaplibreMap && layer.getMaplibreMap();
+            if (gl) gl.setStyle(styleUrl(name === 'CartoDB Dark Matter' ? 'dark-matter-gl-style' : 'positron-gl-style'));
+          }),
       },
       { type: 'link', title: 'Get a key', url: 'https://carto.com/basemaps/apikey/' },
     ],
   });
 
-  const attribution = IITC.map.osmAttributionTemplate;
-  layers['CartoDB Dark Matter'] = L.tileLayer(url(), { attribution, theme: 'dark_all', isDark: true });
-  layers['CartoDB Positron'] = L.tileLayer(url(), { attribution, theme: 'light_all', isDark: false });
   return layers;
 }
-
 /**
  * Initializes and returns a collection of default basemap layers. The function creates a set of base layers
  * including CartoDB (both dark and light themes), and various Google Maps layers (Default Ingress Map, Roads,
