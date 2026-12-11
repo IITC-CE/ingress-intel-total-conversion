@@ -195,6 +195,10 @@ function createCartoLayers() {
       // a zoom cut short by the removal never reaches zoomend
       this._zooming = false;
     },
+    // requests the style and tiles again, with the key as it is now
+    reload: function () {
+      this._glMap?.setStyle(this.options.style, { diff: false });
+    },
     // MapLibre throws without WebGL: leave the layer inert and switch to another base layer
     _failInit: function (map, error) {
       log.error('CARTO vector layer failed to start:', error);
@@ -245,12 +249,7 @@ function createCartoLayers() {
         key: 'carto',
         title: 'API key',
         description: 'For the CartoDB layers. Empty uses the key IITC comes with',
-        // reload the style so new requests pick up the new key (only for layers currently on the map)
-        onChange: () =>
-          Object.entries(layers).forEach(([name, layer]) => {
-            const gl = layer.getMaplibreMap && layer.getMaplibreMap();
-            if (gl) gl.setStyle(styleUrl(name === 'CartoDB Dark Matter' ? 'dark-matter-gl-style' : 'positron-gl-style'));
-          }),
+        onChange: () => Object.values(layers).forEach((layer) => layer.reload()),
       },
       { type: 'link', title: 'Get a key', url: 'https://carto.com/basemaps/apikey/' },
     ],
