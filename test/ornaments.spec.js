@@ -12,7 +12,7 @@ await import('../core/code/options_render.js');
 await import('../core/code/options_window.js');
 await import('../core/code/ornaments.js');
 
-const ornaments = window.ornaments;
+const ornaments = IITC.ornaments;
 const options = IITC.options;
 
 // redraws are batched into a microtask; a macrotask lets it run before counting
@@ -21,7 +21,7 @@ const redraws = async () => {
   return ornaments.reload.callCount;
 };
 
-describe('window.ornaments options', () => {
+describe('IITC.ornaments options', () => {
   let page;
   let replacedRunHooks;
 
@@ -155,6 +155,37 @@ describe('window.ornaments options', () => {
 
       expect(ornaments.knownOrnaments).to.deep.equal({ sc5: false });
       expect(JSON.parse(localStorage.getItem(ornaments.KNOWN_KEY))).to.deep.equal(['sc5']);
+    });
+  });
+
+  describe('map', () => {
+    it('puts the ornaments a prefix or a Hide mark hides on the layer of excluded ornaments', () => {
+      const replaced = { Icon: L.Icon, Marker: L.Marker, portal: IITC.portal };
+      L.Icon = class {};
+      L.Marker = class {
+        constructor(latlng, options) {
+          this.options = options;
+        }
+        addTo() {
+          return this;
+        }
+      };
+      IITC.portal = { marker: { scale: () => 1 } };
+      ornaments._portals = {};
+      ornaments.layers = { Ornaments: {}, 'Excluded ornaments': {} };
+      ornaments.excludedOrnaments = ['ap'];
+      ornaments.knownOrnaments = { sc5: true };
+      let markers;
+      try {
+        ornaments.addPortal({ options: { guid: 'a', data: { ornaments: ['ap1', 'sc5', 'peFRACK'] } }, getLatLng: () => ({}) });
+        markers = ornaments._portals.a;
+      } finally {
+        Object.assign(L, { Icon: replaced.Icon, Marker: replaced.Marker });
+        IITC.portal = replaced.portal;
+      }
+
+      const layerOf = (marker) => Object.keys(ornaments.layers).find((name) => ornaments.layers[name] === marker.options.layer);
+      expect(markers.map(layerOf)).to.deep.equal(['Excluded ornaments', 'Excluded ornaments', 'Ornaments']);
     });
   });
 
@@ -374,5 +405,11 @@ describe('window.ornaments options', () => {
       { id: 'ap1', title: 'Anomaly (ap1)' },
       { id: 'sc5', title: 'sc5' },
     ]);
+  });
+});
+
+describe('window.ornaments', () => {
+  it('is an alias of IITC.ornaments', () => {
+    expect(window.ornaments).to.equal(IITC.ornaments);
   });
 });

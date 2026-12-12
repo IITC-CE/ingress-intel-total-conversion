@@ -338,3 +338,31 @@ window.aboutIITC = () => IITC.options.open('about');
 window.handleRedeemResponse = function (data, textStatus, jqXHR) {
   IITC.redeem._handleResponse(jqXHR.passcode, data);
 };
+
+/**
+ * Decoder of the portal arrays, under its former name. Its `portal` is `IITC.portal.decode` itself:
+ * assigning another function to it replaces the decoder IITC uses
+ *
+ * @deprecated use {@link IITC.portal.decode} instead
+ * @namespace decodeArray
+ */
+window.decodeArray = {
+  get portal() {
+    return IITC.portal.decode;
+  },
+  set portal(decode) {
+    IITC.portal.decode = decode;
+  },
+
+  /**
+   * @deprecated use `IITC.portal.decode(a, 'summary')` instead
+   * @memberof decodeArray
+   */
+  portalSummary: (a) => IITC.portal.decode(a, 'summary'),
+
+  /**
+   * @deprecated use `IITC.portal.decode(a, 'detailed')` instead
+   * @memberof decodeArray
+   */
+  portalDetail: (a) => IITC.portal.decode(a, 'detailed'),
+};

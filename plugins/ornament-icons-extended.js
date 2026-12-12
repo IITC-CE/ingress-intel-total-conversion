@@ -4,6 +4,7 @@
 // @version        0.1.3
 // @description    Additonal icons and names for beacons
 
+/* global IITC -- eslint */
 /* exported setup, changelog --eslint */
 
 var changelog = [
@@ -33,7 +34,7 @@ window.plugin.ornamentIconsExt.setIcons = function (externalIconDefinitions) {
   const localIconDefinitions = {
     // no local definitions here
   };
-  window.ornaments.icon = { ...window.ornaments.icon, ...externalIconDefinitions, ...localIconDefinitions };
+  IITC.ornaments.icon = { ...IITC.ornaments.icon, ...externalIconDefinitions, ...localIconDefinitions };
 };
 
 function setup() {

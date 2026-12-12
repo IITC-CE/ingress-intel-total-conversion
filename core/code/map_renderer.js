@@ -179,10 +179,10 @@ IITC.map.Renderer.prototype.processDeletedGameEntityGuids = function (deleted) {
  * @function
  * @memberof IITC.map.Renderer
  * @param {Array} entities - Array of game entities.
- * @param {string} details - Details for the {@link window.decodeArray.portal} function.
+ * @param {string} details - Details for the {@link IITC.portal.decode} function.
  */
 IITC.map.Renderer.prototype.processGameEntities = function (entities, details) {
-  // details expected in decodeArray.portal
+  // details expected in IITC.portal.decode
 
   // we loop through the entities three times - for fields, links and portals separately
   // this is a reasonably efficient work-around for leafletjs limitations on svg render order
@@ -288,7 +288,7 @@ IITC.map.Renderer.prototype.deleteEntity = function (guid) {
 IITC.map.Renderer.prototype.deletePortalEntity = function (guid) {
   if (guid in window.portals) {
     const p = window.portals[guid];
-    window.ornaments.removePortal(p);
+    IITC.ornaments.removePortal(p);
     this.removePortalFromMapLayer(p);
     delete window.portals[guid];
     IITC.hooks.fire('portalRemoved', { portal: p, data: p.options.data });
@@ -405,14 +405,14 @@ const moveToWorldCopy = (portal, lng) => {
  * @function
  * @memberof IITC.map.Renderer
  * @param {Array} ent - An array representing the game entity.
- * @param {string} details - Detail level expected in {@link window.decodeArray.portal} (e.g., 'core', 'summary').
+ * @param {string} details - Detail level expected in {@link IITC.portal.decode} (e.g., 'core', 'summary').
  */
 IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
   this.seenPortalsGuid[ent[0]] = true; // flag we've seen it
 
   let previousData = undefined;
 
-  const data = window.decodeArray.portal(ent[2], details);
+  const data = IITC.portal.decode(ent[2], details);
   const guid = ent[0];
 
   // add missing fields
@@ -485,7 +485,7 @@ IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
   // updateDetails places the marker on the true longitude, so the world copy is applied afterwards
   moveToWorldCopy(marker, latlng.lng);
 
-  window.ornaments.addPortal(marker);
+  IITC.ornaments.addPortal(marker);
 
   // TODO? postpone adding to the map layer
   this.addPortalToMapLayer(marker);
@@ -640,7 +640,7 @@ IITC.map.Renderer.prototype.rescalePortalMarkers = function () {
     // resets the style (inc size) of all portal markers, applying the new scale
     IITC.portal.highlighter.resetAll();
 
-    window.ornaments.reload();
+    IITC.ornaments.reload();
   }
 };
 

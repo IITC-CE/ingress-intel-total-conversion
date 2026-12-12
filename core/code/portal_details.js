@@ -66,7 +66,7 @@ const handleResponseSuccess = function (deferred, guid, data, prefetch) {
   }
 
   // Parse portal details
-  const dict = window.decodeArray.portal(data.result, 'detailed');
+  const dict = IITC.portal.decode(data.result, 'detailed');
   cache.store(guid, dict);
 
   // entity format, as used in map data

@@ -1,8 +1,7 @@
 /* global IITC, L, log -- eslint */
 
 /**
- * @namespace window.ornaments
- * @description Manages the overlay of additional images (ornaments) on portals, such as beacons, frackers,
+ * Manages the overlay of additional images (ornaments) on portals, such as beacons, frackers,
  * and anomaly markers.
  *
  * Added as part of the Ingress #Helios in 2014, ornaments are additional image overlays for portals.
@@ -23,8 +22,11 @@
  * between devices. To exclude a set of ornaments, even if they have not yet shown up on the map,
  * the user can add an entry to excludedOrnaments, which will compared (startsWith) to all known and
  * future IDs. example: "ap" to exclude all Ornaments for anomalies (ap1, ap2, ap2_v)
+ *
+ * @memberof IITC
+ * @namespace ornaments
  */
-window.ornaments = {
+IITC.ornaments = {
   /**
    * Default size for ornament.
    * @constant
@@ -95,10 +97,9 @@ window.ornaments = {
   /**
    * Sets up the ornament layer and necessary event handlers.
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
-  setup: function () {
+  setup() {
     this.registerOptions();
     this._portals = {};
     this.layerGroup = () => new L.LayerGroup();
@@ -110,8 +111,8 @@ window.ornaments = {
     this.load();
 
     this.layers = {};
-    this.layers['Ornaments'] = window.ornaments.layerGroup();
-    this.layers['Excluded ornaments'] = window.ornaments.layerGroup(); // to keep excluded ornaments in an own layer
+    this.layers['Ornaments'] = IITC.ornaments.layerGroup();
+    this.layers['Excluded ornaments'] = IITC.ornaments.layerGroup(); // to keep excluded ornaments in an own layer
 
     window.layerChooser.addOverlay(this.layers['Ornaments'], 'Ornaments');
     window.layerChooser.addOverlay(this.layers['Excluded ornaments'], 'Excluded ornaments', { default: false });
@@ -122,7 +123,7 @@ window.ornaments = {
    * and `hidden` maps each hidden ornament ID to true. A change from the page, a backup or sync updates
    * `excludedOrnaments` and `knownOrnaments` and schedules a redraw
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
   registerOptions() {
     IITC.options.register('ornaments', {
@@ -136,37 +137,37 @@ window.ornaments = {
           title: 'Hide ornaments that start with',
           description: 'Separated by spaces or commas',
           onChange: (text) => {
-            const prefixes = window.ornaments.parsePrefixes(text);
+            const prefixes = IITC.ornaments.parsePrefixes(text);
             // a list save() stores from the one in use needs no reload
-            if (prefixes.join(',') === window.ornaments.excludedOrnaments.join(',')) return;
-            window.ornaments.excludedOrnaments = prefixes;
-            window.ornaments.scheduleReload();
+            if (prefixes.join(',') === IITC.ornaments.excludedOrnaments.join(',')) return;
+            IITC.ornaments.excludedOrnaments = prefixes;
+            IITC.ornaments.scheduleReload();
           },
         },
         { type: 'heading', title: 'Known ornaments' },
         {
           type: 'text',
           text: 'None seen yet; ornaments are listed as they show up on the map',
-          visible: () => !Object.keys(window.ornaments.knownOrnaments).length,
+          visible: () => !Object.keys(IITC.ornaments.knownOrnaments).length,
         },
         {
           type: 'repeat',
           // the ornaments seen here and the ones hidden on any device
           over: () =>
-            Object.keys(window.ornaments.knownOrnaments)
+            Object.keys(IITC.ornaments.knownOrnaments)
               .sort()
-              .map((id) => ({ id, title: window.ornaments.icon[id]?.name ? `${window.ornaments.icon[id].name} (${id})` : id })),
+              .map((id) => ({ id, title: IITC.ornaments.icon[id]?.name ? `${IITC.ornaments.icon[id].name} (${id})` : id })),
           blocks: [
             {
               type: 'boolean',
               key: 'hidden',
               title: 'Hide',
               // an ornament a prefix hides shows as hidden, and only the prefix can show it again
-              enabled: (item) => !window.ornaments.isExcluded(item.id),
-              value: (item) => (window.ornaments.isExcluded(item.id) ? true : undefined),
+              enabled: (item) => !IITC.ornaments.isExcluded(item.id),
+              value: (item) => (IITC.ornaments.isExcluded(item.id) ? true : undefined),
               onChange: (hidden) => {
-                window.ornaments.knownOrnaments = window.ornaments.knownFrom(hidden);
-                window.ornaments.scheduleReload();
+                IITC.ornaments.knownOrnaments = IITC.ornaments.knownFrom(hidden);
+                IITC.ornaments.scheduleReload();
               },
             },
           ],
@@ -177,7 +178,7 @@ window.ornaments = {
           description:
             'Clears the Hide marks on every device and forgets the ornaments seen; the ones on the map now are listed again at once, and the prefixes stay',
           button: 'Forget',
-          action: () => window.ornaments.initOrnaments(),
+          action: () => IITC.ornaments.initOrnaments(),
         },
       ],
     });
@@ -186,7 +187,7 @@ window.ornaments = {
   /**
    * Redraws the ornaments once the current task is done, however many changes it makes
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
   scheduleReload() {
     if (this._reloadQueued) return;
@@ -200,7 +201,7 @@ window.ornaments = {
   /**
    * Builds `knownOrnaments` from the ornaments seen on this device and the hidden flags
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @param {Object<string, boolean>} hidden - Hidden flags by ornament ID, as the `hidden` option holds them
    * @returns {Object<string, boolean>} Whether each known ornament is hidden
    */
@@ -212,7 +213,7 @@ window.ornaments = {
   /**
    * Reads the IDs of the ornaments seen on this device; none when the stored list cannot be read
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @returns {string[]}
    */
   readSeen() {
@@ -229,7 +230,7 @@ window.ornaments = {
    * Stores the IDs of the ornaments seen on this device once the current task is done, and redraws the
    * options page of ornaments if it is shown, so it lists the new ones
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
   scheduleSeenSave() {
     if (this._seenQueued) return;
@@ -246,7 +247,7 @@ window.ornaments = {
    * and from `knownOrnaments` the hidden ornaments and the ornaments seen. The legacy keys go, values left out
    * as unreadable with them; the list of ornaments seen marks the move as done
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
   migrate() {
     if (localStorage.getItem(this.KNOWN_KEY) !== null) return;
@@ -279,7 +280,7 @@ window.ornaments = {
   /**
    * Tells whether a prefix of `excludedOrnaments` hides an ornament
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @param {string} id - Ornament ID
    * @returns {boolean}
    */
@@ -290,7 +291,7 @@ window.ornaments = {
   /**
    * Splits a list of ornament ID prefixes separated by spaces or commas
    *
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @param {string} text - Prefixes as typed by the user
    * @returns {string[]} Non-empty prefixes
    */
@@ -301,99 +302,88 @@ window.ornaments = {
   /**
    * Creates a new layer for a given ornament ID.
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @param {string} layerID - The ID for the new layer.
    */
-  createLayer: function (layerID) {
-    window.ornaments.layers[layerID] = window.ornaments.layerGroup();
-    window.layerChooser.addOverlay(window.ornaments.layers[layerID], layerID);
+  createLayer(layerID) {
+    IITC.ornaments.layers[layerID] = IITC.ornaments.layerGroup();
+    window.layerChooser.addOverlay(IITC.ornaments.layers[layerID], layerID);
   },
 
   /**
    * Adds ornament overlays to the specified portal.
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @param {object} portal - The portal to which ornaments are added.
    */
-  addPortal: function (portal) {
+  addPortal(portal) {
     this.removePortal(portal);
-    var ornaments = portal.options.data.ornaments;
-    if (ornaments && ornaments.length) {
-      this._portals[portal.options.guid] = ornaments.map(function (ornament) {
-        var layer = this.layers['Ornaments'];
-        var opacity = this.OVERLAY_OPACITY;
-        var size = this.OVERLAY_SIZE * IITC.portal.marker.scale();
-        var anchor = [size / 2, size / 2];
-        var iconUrl = '//commondatastorage.googleapis.com/ingress.com/img/map_icons/marker_images/' + ornament + '.png';
+    const ornaments = portal.options.data.ornaments;
+    if (!ornaments?.length) return;
 
-        if (!(ornament in this.knownOrnaments)) this.knownOrnaments[ornament] = false;
-        if (!this._seen.has(ornament)) {
-          this._seen.add(ornament);
-          this.scheduleSeenSave();
-        }
+    this._portals[portal.options.guid] = ornaments.map((ornament) => {
+      let layer = this.layers['Ornaments'];
+      let opacity = this.OVERLAY_OPACITY;
+      const size = this.OVERLAY_SIZE * IITC.portal.marker.scale();
+      let anchor = [size / 2, size / 2];
+      let iconUrl = `//commondatastorage.googleapis.com/ingress.com/img/map_icons/marker_images/${ornament}.png`;
 
-        if (ornament in this.icon) {
-          if (this.icon[ornament].layer) {
-            if (this.layers[this.icon[ornament].layer] === undefined) {
-              log.debug('Add missing layer: ', this.icon[ornament].layer);
-              window.ornaments.createLayer(window.ornaments.icon[ornament].layer);
-            }
-            layer = this.layers[window.ornaments.icon[ornament].layer];
+      if (!(ornament in this.knownOrnaments)) this.knownOrnaments[ornament] = false;
+      if (!this._seen.has(ornament)) {
+        this._seen.add(ornament);
+        this.scheduleSeenSave();
+      }
+
+      if (ornament in this.icon) {
+        const icon = this.icon[ornament];
+        if (icon.layer) {
+          if (this.layers[icon.layer] === undefined) {
+            log.debug('Add missing layer: ', icon.layer);
+            IITC.ornaments.createLayer(icon.layer);
           }
-          if (window.ornaments.icon[ornament].url) {
-            iconUrl = window.ornaments.icon[ornament].url;
-            if (this.icon[ornament].offset) {
-              var offset = this.icon[ornament].offset;
-              anchor = [size * offset[0] + anchor[0], size * offset[1] + anchor[1]];
-            }
-            if (this.icon[ornament].opacity) {
-              opacity = this.icon[ornament].opacity;
-            }
+          layer = this.layers[icon.layer];
+        }
+        if (icon.url) {
+          iconUrl = icon.url;
+          if (icon.offset) {
+            const [dx, dy] = icon.offset;
+            anchor = [size * dx + anchor[0], size * dy + anchor[1]];
+          }
+          if (icon.opacity) {
+            opacity = icon.opacity;
           }
         }
+      }
 
-        var exclude = false;
-        if (this.excludedOrnaments && !(this.excludedOrnaments.length === 1 && this.excludedOrnaments[0] === '')) {
-          exclude = this.excludedOrnaments.some(function (pattern) {
-            return ornament.startsWith(pattern);
-          });
-        }
-        exclude = exclude || this.knownOrnaments[ornament];
-        if (exclude) {
-          layer = this.layers['Excluded ornaments'];
-        }
+      if (this.isExcluded(ornament) || this.knownOrnaments[ornament]) {
+        layer = this.layers['Excluded ornaments'];
+      }
 
-        return new L.Marker(portal.getLatLng(), {
-          icon: new L.Icon({
-            iconUrl: iconUrl,
-            iconSize: [size, size],
-            iconAnchor: anchor, // https://github.com/IITC-CE/Leaflet.Canvas-Markers/issues/4
-            className: 'no-pointer-events',
-          }),
-          interactive: false,
-          keyboard: false,
-          opacity: opacity,
-          layer: layer,
-        }).addTo(layer);
-      }, this);
-    }
+      return new L.Marker(portal.getLatLng(), {
+        icon: new L.Icon({
+          iconUrl,
+          iconSize: [size, size],
+          iconAnchor: anchor, // https://github.com/IITC-CE/Leaflet.Canvas-Markers/issues/4
+          className: 'no-pointer-events',
+        }),
+        interactive: false,
+        keyboard: false,
+        opacity,
+        layer,
+      }).addTo(layer);
+    });
   },
 
   /**
    * Removes ornament overlays from the specified portal.
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    * @param {object} portal - The portal from which ornaments are removed.
    */
-  removePortal: function (portal) {
-    var guid = portal.options.guid;
+  removePortal(portal) {
+    const guid = portal.options.guid;
     if (this._portals[guid]) {
-      this._portals[guid].forEach(function (marker) {
-        marker.options.layer.removeLayer(marker);
-      });
+      this._portals[guid].forEach((marker) => marker.options.layer.removeLayer(marker));
       delete this._portals[guid];
     }
   },
@@ -402,10 +392,9 @@ window.ornaments = {
    * Forgets the ornaments seen on this device and clears the hidden ones on every device; the redraw lists the
    * ornaments on the map again at once, and the prefixes stay
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
-  initOrnaments: function () {
+  initOrnaments() {
     this._seen = new Set();
     // an empty list rather than none, which would move the legacy options again
     localStorage.setItem(this.KNOWN_KEY, '[]');
@@ -417,10 +406,9 @@ window.ornaments = {
   /**
    * Loads the ornament options
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
-  load: function () {
+  load() {
     this.excludedOrnaments = this.parsePrefixes(IITC.options.get('ornaments.excluded'));
     this._seen = new Set(this.readSeen());
     this.knownOrnaments = this.knownFrom(IITC.options.get('ornaments.hidden'));
@@ -430,10 +418,9 @@ window.ornaments = {
    * Stores `excludedOrnaments` and `knownOrnaments`, as the prefixes, the hidden ornaments and the ornaments
    * seen, and redraws the ornaments
    *
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
-  save: function () {
+  save() {
     const known = Object.entries(this.knownOrnaments);
     for (const [id] of known) this._seen.add(id);
     this.scheduleSeenSave();
@@ -445,13 +432,12 @@ window.ornaments = {
 
   /**
    * Reloads all ornaments on the map.
-   * @function
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
-  reload: function () {
+  reload() {
     // reload: addPortal also calls removePortal
-    for (var guid in window.ornaments._portals) {
-      window.ornaments.addPortal(window.portals[guid]);
+    for (const guid in IITC.ornaments._portals) {
+      IITC.ornaments.addPortal(window.portals[guid]);
     }
   },
 
@@ -459,7 +445,9 @@ window.ornaments = {
    * Opens the Ornaments page of the options window, which replaces the options dialog
    *
    * @deprecated use `IITC.options.open('ornaments')` instead
-   * @memberof window.ornaments
+   * @memberof IITC.ornaments
    */
   ornamentsOpt: () => IITC.options.open('ornaments'),
 };
+
+IITC.registerLegacyAliases(IITC, { ornaments: 'ornaments' });

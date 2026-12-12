@@ -29,7 +29,7 @@ window.IITC = IITC;
 IITC.registerLegacyAliases = function (namespace, mappings) {
   Object.entries(mappings).forEach(([oldName, newName]) => {
     // Initialize the target so the alias is usable even before the module assigns the real function
-    namespace[newName] = namespace[newName] || function () {};
+    if (!(newName in namespace)) namespace[newName] = function () {};
 
     // Define a getter/setter on `window` to synchronize with the namespace
     Object.defineProperty(window, oldName, {
