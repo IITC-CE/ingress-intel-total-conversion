@@ -1,4 +1,4 @@
-/* global IITC, L, log -- eslint */
+/* global IITC, L, log, maplibregl -- eslint */
 
 /**
  * Namespace for the Leaflet map: setup, map options and the live map data request instance.
@@ -32,6 +32,13 @@ IITC.map.layerOffWarningTemplate =
  */
 IITC.map.osmAttributionTemplate =
   '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>';
+
+/**
+ * Dialog content shown when a CARTO layer cannot start, with the `{error}` message
+ * @type {String}
+ * @memberof IITC.map
+ */
+IITC.map.cartoErrorTemplate = '<p>The CARTO maps are drawn with WebGL, which could not be started in this browser.</p><p>Error: {error}</p>';
 
 /**
  * Values for the `tooltipAnchor` option of a marker pin about 25×41 px anchored at its tip, as
@@ -141,14 +148,118 @@ const CARTO_API_KEY = 'cb1_2d98_1_8c4c1ddaeb0a769373718043';
  * @memberof IITC.map
  * @inner
  * @private
- * @returns {Object.<String, L.TileLayer>} The layers by name
+ * @returns {Object.<String, L.MaplibreGL>} The layers by name
  */
 function createCartoLayers() {
   const layers = {};
-  const url = () => {
-    const key = IITC.options.get('api-keys.carto').trim() || CARTO_API_KEY;
-    return `https://{s}.basemaps.cartocdn.com/{theme}/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}`;
+  const key = () => IITC.options.get('api-keys.carto').trim() || CARTO_API_KEY;
+
+  // add the key to every CARTO request (style.json, tiles.json, tiles, glyphs, sprites)
+  const transformRequest = (url) => {
+    if (!url.includes('cartocdn.com') || url.includes('key=')) return { url };
+    return { url: `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(key())}` };
   };
+
+  const styleUrl = (name) => `https://basemaps.cartocdn.com/gl/${name}/style.json`;
+
+  const CARTO_ATTRIBUTION = IITC.map.osmAttributionTemplate;
+
+  // the base layer to return to when a CARTO layer cannot start: the last one shown that is not CARTO
+  let lastOtherBaseLayer = null;
+
+  // Vector CARTO layer that manages its own attribution explicitly
+  const CartoVectorLayer = L.MaplibreGL.extend({
+    options: {
+      attributionControl: false, // no MapLibre attribution box inside the GL canvas
+    },
+    // keep Leaflet's automatic layeradd/remove handling out of it
+    getAttribution: function () {
+      return null;
+    },
+    onAdd: function (map) {
+      try {
+        L.MaplibreGL.prototype.onAdd.call(this, map);
+      } catch (e) {
+        this._failInit(map, e);
+        return;
+      }
+      if (map.attributionControl) map.attributionControl.addAttribution(CARTO_ATTRIBUTION);
+    },
+    onRemove: function (map) {
+      if (this._glMap) {
+        L.MaplibreGL.prototype.onRemove.call(this, map);
+        if (map.attributionControl) map.attributionControl.removeAttribution(CARTO_ATTRIBUTION);
+      }
+      // the next add builds a new container, sized and placed for the map as it is then
+      this._container = null;
+      // a zoom cut short by the removal never reaches zoomend
+      this._zooming = false;
+    },
+    // requests the style and tiles again, with the key as it is now
+    reload: function () {
+      this._glMap?.setStyle(this.options.style, { diff: false });
+    },
+    // MapLibre centre taken from the layer point of the GL canvas centre, so it follows the whole-pixel origin
+    // Leaflet snaps its own layers to; map.getCenter() is exact during a pinch, and the two layers shake apart.
+    // The container is taken where _update places it and at the size it is given, as it may not be there yet
+    _glCenter: function () {
+      const topLeft = this._map.containerPointToLayerPoint([0, 0]).subtract(this._map.getSize().multiplyBy(this.options.padding)).round();
+      return this._map.layerPointToLatLng(topLeft.add(this.getSize().divideBy(2)));
+    },
+    // Leaflet moves the map inside requestAnimationFrame, so a repaint MapLibre schedules from there lands a frame
+    // behind the Leaflet layers; both methods draw at once instead
+    _transformGL: function (gl) {
+      const tr = gl._getTransformForUpdate();
+      tr.setCenter(maplibregl.LngLat.convert(this._glCenter()));
+      tr.setZoom(this._map.getZoom() - 1);
+      gl.transform.apply(tr);
+      gl._fireMoveEvents();
+      gl.redraw();
+    },
+    _pinchZoom: function () {
+      this._glMap.jumpTo({ zoom: this._map.getZoom() - 1, center: this._glCenter() });
+      this._glMap.redraw();
+    },
+    // MapLibre throws without WebGL: leave the layer inert and switch to another base layer
+    _failInit: function (map, error) {
+      log.error('CARTO vector layer failed to start:', error);
+      map.off(this.getEvents(), this);
+      try {
+        // a map built before the failure still holds a WebGL context and listeners
+        this._glMap?.remove();
+      } catch (e) {
+        log.warn('CARTO vector layer could not be cleaned up:', e);
+      }
+      L.DomUtil.remove(this._container);
+      this._container = null;
+      this._glMap = null;
+
+      const layerChooser = window.layerChooser;
+      // either may have been taken out of the layer chooser by a plugin
+      const fallback = (lastOtherBaseLayer && layerChooser.getLayer(lastOtherBaseLayer)) || layerChooser.getLayer(DEFAULT_MAP);
+      let html = L.Util.template(IITC.map.cartoErrorTemplate, { error: IITC.utils.escapeHtml(error.message) });
+      if (fallback) html += `<p>Switched to <b>${IITC.utils.escapeHtml(layerChooser.layerInfo(fallback).name)}</b>.</p>`;
+      // after Leaflet has finished adding this layer
+      setTimeout(() => {
+        if (fallback) layerChooser.showLayer(fallback);
+        window.dialog({ title: 'CARTO map unavailable', html, id: 'carto-error' });
+      }, 0);
+    },
+  });
+
+  IITC.hooks.on('baseLayerChanged', ({ layer }) => {
+    if (!(layer instanceof CartoVectorLayer)) lastOtherBaseLayer = layer;
+  });
+
+  const make = (name, isDark) =>
+    new CartoVectorLayer({
+      style: styleUrl(name),
+      transformRequest,
+      isDark,
+    });
+
+  layers['CartoDB Dark Matter'] = make('dark-matter-gl-style', true);
+  layers['CartoDB Positron'] = make('positron-gl-style', false);
 
   IITC.options.extend('api-keys', 'carto', {
     title: 'CARTO',
@@ -159,15 +270,12 @@ function createCartoLayers() {
         key: 'carto',
         title: 'API key',
         description: 'For the CartoDB layers. Empty uses the key IITC comes with',
-        onChange: () => Object.values(layers).forEach((layer) => layer.setUrl(url())),
+        onChange: () => Object.values(layers).forEach((layer) => layer.reload()),
       },
       { type: 'link', title: 'Get a key', url: 'https://carto.com/basemaps/apikey/' },
     ],
   });
 
-  const attribution = IITC.map.osmAttributionTemplate;
-  layers['CartoDB Dark Matter'] = L.tileLayer(url(), { attribution, theme: 'dark_all', isDark: true });
-  layers['CartoDB Positron'] = L.tileLayer(url(), { attribution, theme: 'light_all', isDark: false });
   return layers;
 }
 
