@@ -120,8 +120,22 @@ IITC.idle.addResumeFunction = function (f) {
   IITC.idle._onResumeFunctions.push(f);
 };
 
+// the Android app resets the timer by assigning 0
+Object.defineProperty(window, 'idleTime', {
+  get: function () {
+    return IITC.idle.time;
+  },
+  set: function (value) {
+    if (value === 0) {
+      IITC.idle.reset();
+    } else {
+      IITC.idle.time = value;
+    }
+  },
+  configurable: true,
+});
+
 IITC.registerLegacyAliases(IITC.idle, {
-  idleTime: 'time',
   _idleTimeLimit: '_timeLimit',
   idleReset: 'reset',
   idleSet: 'set',

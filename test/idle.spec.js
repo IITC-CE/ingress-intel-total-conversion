@@ -159,10 +159,23 @@ describe('window idle globals', () => {
     }
   });
 
-  // the Android app resets the timer by assigning window.idleTime
   it('writes window.idleTime through to IITC.idle.time', () => {
     window.idleTime = 42;
     expect(IITC.idle.time).to.equal(42);
     IITC.idle.time = 0;
+  });
+
+  // the Android app resets the timer by assigning window.idleTime = 0
+  it('leaves idle mode with the resume functions when window.idleTime is reset', () => {
+    const resume = sinon.spy();
+    IITC.idle._onResumeFunctions = [resume];
+    IITC.idle._timeLimit = window.MAX_IDLE_TIME;
+    IITC.idle.time = window.MAX_IDLE_TIME;
+
+    window.idleTime = 0;
+
+    expect(IITC.idle.isIdle()).to.be.false;
+    expect(resume.calledOnce).to.be.true;
+    IITC.idle._onResumeFunctions = [];
   });
 });
