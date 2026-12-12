@@ -31,7 +31,11 @@ class Map {
 
 // real jsdom DOM bound to the same window as jQuery, so specs build/inspect it natively;
 // the url backs document.location / baseURI used when building permalinks
-const { window: domWindow } = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'https://intel.ingress.com/intel' });
+const { window: domWindow } = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
+  url: 'https://intel.ingress.com/intel',
+  // a browser page is visible until another tab or app hides it
+  pretendToBeVisual: true,
+});
 globalThis.document = domWindow.document;
 globalThis.Image = domWindow.Image;
 globalThis.$ = jQueryFactory(domWindow);

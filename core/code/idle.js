@@ -8,48 +8,44 @@
  */
 IITC.idle = {};
 
-/**
- * Total time of user inactivity in seconds.
- *
- * @memberof IITC.idle
- * @type {number}
- */
-IITC.idle.time = 0;
+// time of the last user activity
+// performance.now() ignores changes to the system clock
+let lastActivity = performance.now();
+// true from the time isIdle first finds the user idle until the next reset
+// a module that finds the user idle stops its work until reset runs the resume functions
+// reset uses this flag and not only the time: when a hidden page becomes visible, the limit increases
+let idleSeen = false;
+
 IITC.idle._timeLimit = window.MAX_IDLE_TIME;
 
-var IDLE_POLL_TIME = 10;
-
-var idlePoll = function () {
-  var wasIdle = IITC.idle.isIdle();
-  IITC.idle.time += IDLE_POLL_TIME;
-
-  var hidden = document.hidden || document.webkitHidden || document.mozHidden || document.msHidden || false;
-  if (hidden) {
-    IITC.idle._timeLimit = window.REFRESH; // set a small time limit before entering idle mode
-  }
-  if (!wasIdle && IITC.idle.isIdle()) {
-    log.debug('idlePoll: entering idle mode');
-  }
+// tells if the user is idle now, without side effects
+// a hidden page has a limit of REFRESH seconds or less
+const idleNow = () => {
+  const hidden = document.hidden || document.webkitHidden || document.mozHidden || document.msHidden || false;
+  const limit = hidden ? Math.min(IITC.idle._timeLimit, window.REFRESH) : IITC.idle._timeLimit;
+  return performance.now() - lastActivity >= limit * 1000;
 };
 
-setInterval(idlePoll, IDLE_POLL_TIME * 1000);
-
 /**
- * Resets the idle timer. This function is called when the user becomes active after being idle.
+ * Resets the idle timer. IITC calls it on each user activity.
  *
  * @memberof IITC.idle
  */
 IITC.idle.reset = function () {
+  const wasIdle = idleSeen || idleNow();
+  // set the user active before the resume functions run
+  // thus they do not find the user idle, and a reset or an error in them does not run them again
+  lastActivity = performance.now();
+  idleSeen = false;
+  IITC.idle._timeLimit = window.MAX_IDLE_TIME;
+
   // update immediately when the user comes back
-  if (IITC.idle.isIdle()) {
+  if (wasIdle) {
     log.debug('idleReset: leaving idle mode');
-    IITC.idle.time = 0;
     $.each(IITC.idle._onResumeFunctions, function (ind, f) {
       f();
     });
   }
-  IITC.idle.time = 0;
-  IITC.idle._timeLimit = window.MAX_IDLE_TIME;
 };
 
 /**
@@ -61,6 +57,7 @@ IITC.idle.set = function () {
   var wasIdle = IITC.idle.isIdle();
 
   IITC.idle._timeLimit = 0; // a zero time here will cause idle to start immediately
+  idleSeen = true;
 
   if (!wasIdle && IITC.idle.isIdle()) {
     log.debug('idleSet: entering idle mode');
@@ -92,7 +89,7 @@ IITC.idle.setup = function () {
   $('body').on('keypress', IITC.idle.reset);
   $('body').on('mousemove', idleMouseMove);
 
-  // a hidden page goes idle within REFRESH seconds, so resume as soon as it is visible again
+  // leave idle mode as soon as the page is visible again
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) IITC.idle.reset();
   });
@@ -105,7 +102,12 @@ IITC.idle.setup = function () {
  * @returns {boolean} True if the user is idle, false otherwise.
  */
 IITC.idle.isIdle = function () {
-  return IITC.idle.time >= IITC.idle._timeLimit;
+  const idle = idleNow();
+  if (idle && !idleSeen) {
+    idleSeen = true;
+    log.debug('isIdle: entering idle mode');
+  }
+  return idle;
 };
 
 IITC.idle._onResumeFunctions = [];
@@ -120,16 +122,17 @@ IITC.idle.addResumeFunction = function (f) {
   IITC.idle._onResumeFunctions.push(f);
 };
 
-// the Android app resets the timer by assigning 0
+// seconds since the last user activity
+// the Android app writes 0 to reset the timer
 Object.defineProperty(window, 'idleTime', {
   get: function () {
-    return IITC.idle.time;
+    return Math.floor((performance.now() - lastActivity) / 1000);
   },
   set: function (value) {
     if (value === 0) {
       IITC.idle.reset();
     } else {
-      IITC.idle.time = value;
+      lastActivity = performance.now() - value * 1000;
     }
   },
   configurable: true,

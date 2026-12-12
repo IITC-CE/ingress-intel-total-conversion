@@ -5,10 +5,7 @@ import sinon from 'sinon';
 /* global IITC */
 /* eslint-disable no-unused-expressions */
 
-// idle.js starts its poll timer on load; keep that timer on a clock the specs tick themselves
-const clock = sinon.useFakeTimers({ toFake: ['setInterval'] });
 await import('../core/code/idle.js');
-clock.restore();
 
 // jsdom serves document.hidden from a prototype getter, so shadow it with an own property
 const setVisibility = (state) => {
@@ -21,22 +18,25 @@ const moveMouse = (x, y) => {
 };
 
 describe('IITC.idle', () => {
+  let clock;
+
   before(() => {
     IITC.idle.setup();
   });
 
   beforeEach(() => {
-    IITC.idle.time = 0;
-    IITC.idle._timeLimit = window.MAX_IDLE_TIME;
+    clock = sinon.useFakeTimers({ toFake: ['performance'] });
     IITC.idle._onResumeFunctions = [];
+    IITC.idle.reset();
   });
 
-  // idle.js replaces the isIdle mock for the whole run, so leave the page awake for the other specs
+  // idle.js replaces the isIdle mock for all spec files
+  // make the user active again, so that the other spec files do not find the user idle
   afterEach(() => {
+    clock.restore();
     delete document.hidden;
-    IITC.idle.time = 0;
-    IITC.idle._timeLimit = window.MAX_IDLE_TIME;
     IITC.idle._onResumeFunctions = [];
+    IITC.idle.reset();
   });
 
   describe('visibilitychange', () => {
@@ -49,18 +49,22 @@ describe('IITC.idle', () => {
       setVisibility('visible');
 
       expect(IITC.idle.isIdle()).to.be.false;
-      expect(IITC.idle.time).to.equal(0);
       expect(IITC.idle._timeLimit).to.equal(window.MAX_IDLE_TIME);
       expect(resume.calledOnce).to.be.true;
     });
 
-    it('restores the full idle time limit lowered while the page was hidden', () => {
-      IITC.idle._timeLimit = window.REFRESH;
-      IITC.idle.time = window.REFRESH;
+    it('leaves idle mode the page entered while hidden once it is visible again', () => {
+      const resume = sinon.spy();
+      IITC.idle.addResumeFunction(resume);
+      setVisibility('hidden');
+      clock.tick(window.REFRESH * 1000);
+      expect(IITC.idle.isIdle()).to.be.true;
 
       setVisibility('visible');
+      expect(resume.calledOnce).to.be.true;
 
-      expect(IITC.idle._timeLimit).to.equal(window.MAX_IDLE_TIME);
+      clock.tick(window.REFRESH * 1000);
+      expect(IITC.idle.isIdle()).to.be.false;
     });
 
     it('keeps the page idle while it is still hidden', () => {
@@ -84,11 +88,35 @@ describe('IITC.idle', () => {
     });
   });
 
-  describe('polling', () => {
-    it('enters idle mode once the user has been inactive for MAX_IDLE_TIME', () => {
-      // jsdom reports a page as hidden unless told otherwise
-      setVisibility('visible');
+  describe('resume functions', () => {
+    // the resume functions of chat and artifacts call isIdle and stop again if it is true
+    it('find the user active after set', () => {
+      let idleDuringResume;
+      IITC.idle.addResumeFunction(() => {
+        idleDuringResume = IITC.idle.isIdle();
+      });
+      IITC.idle.set();
 
+      IITC.idle.reset();
+
+      expect(idleDuringResume).to.be.false;
+    });
+
+    // a resume function can call reset, for example when it moves the map
+    it('run once when one of them resets the idle timer', () => {
+      const resume = sinon.spy(() => IITC.idle.reset());
+      IITC.idle.addResumeFunction(resume);
+      clock.tick(window.MAX_IDLE_TIME * 1000);
+      expect(IITC.idle.isIdle()).to.be.true;
+
+      IITC.idle.reset();
+
+      expect(resume.calledOnce).to.be.true;
+    });
+  });
+
+  describe('inactivity', () => {
+    it('enters idle mode once the user has been inactive for MAX_IDLE_TIME', () => {
       clock.tick((window.MAX_IDLE_TIME - 10) * 1000);
       expect(IITC.idle.isIdle()).to.be.false;
 
@@ -103,6 +131,15 @@ describe('IITC.idle', () => {
       expect(IITC.idle.isIdle()).to.be.false;
 
       clock.tick(10 * 1000);
+      expect(IITC.idle.isIdle()).to.be.true;
+    });
+
+    it('enters idle mode within REFRESH seconds after a reset while the page is hidden', () => {
+      setVisibility('hidden');
+      IITC.idle.reset();
+
+      clock.tick(window.REFRESH * 1000);
+
       expect(IITC.idle.isIdle()).to.be.true;
     });
   });
@@ -140,42 +177,44 @@ describe('IITC.idle', () => {
       expect(resume.calledOnce).to.be.true;
     });
   });
-});
 
-describe('window idle globals', () => {
-  it('are aliases of IITC.idle', () => {
-    const aliases = {
-      idleTime: 'time',
-      _idleTimeLimit: '_timeLimit',
-      idleReset: 'reset',
-      idleSet: 'set',
-      setupIdle: 'setup',
-      isIdle: 'isIdle',
-      _onResumeFunctions: '_onResumeFunctions',
-      addResumeFunction: 'addResumeFunction',
-    };
-    for (const [oldName, newName] of Object.entries(aliases)) {
-      expect(window[oldName], oldName).to.equal(IITC.idle[newName]);
-    }
-  });
+  describe('window globals', () => {
+    it('are aliases of IITC.idle', () => {
+      const aliases = {
+        _idleTimeLimit: '_timeLimit',
+        idleReset: 'reset',
+        idleSet: 'set',
+        setupIdle: 'setup',
+        isIdle: 'isIdle',
+        _onResumeFunctions: '_onResumeFunctions',
+        addResumeFunction: 'addResumeFunction',
+      };
+      for (const [oldName, newName] of Object.entries(aliases)) {
+        expect(window[oldName], oldName).to.equal(IITC.idle[newName]);
+      }
+    });
 
-  it('writes window.idleTime through to IITC.idle.time', () => {
-    window.idleTime = 42;
-    expect(IITC.idle.time).to.equal(42);
-    IITC.idle.time = 0;
-  });
+    it('counts the seconds of inactivity in window.idleTime', () => {
+      clock.tick(42 * 1000);
+      expect(window.idleTime).to.equal(42);
 
-  // the Android app resets the timer by assigning window.idleTime = 0
-  it('leaves idle mode with the resume functions when window.idleTime is reset', () => {
-    const resume = sinon.spy();
-    IITC.idle._onResumeFunctions = [resume];
-    IITC.idle._timeLimit = window.MAX_IDLE_TIME;
-    IITC.idle.time = window.MAX_IDLE_TIME;
+      window.idleTime = window.MAX_IDLE_TIME;
 
-    window.idleTime = 0;
+      expect(window.idleTime).to.equal(window.MAX_IDLE_TIME);
+      expect(IITC.idle.isIdle()).to.be.true;
+    });
 
-    expect(IITC.idle.isIdle()).to.be.false;
-    expect(resume.calledOnce).to.be.true;
-    IITC.idle._onResumeFunctions = [];
+    // the Android app writes window.idleTime = 0 to reset the timer
+    it('leaves idle mode with the resume functions when window.idleTime is reset', () => {
+      const resume = sinon.spy();
+      IITC.idle.addResumeFunction(resume);
+      clock.tick(window.MAX_IDLE_TIME * 1000);
+      expect(IITC.idle.isIdle()).to.be.true;
+
+      window.idleTime = 0;
+
+      expect(IITC.idle.isIdle()).to.be.false;
+      expect(resume.calledOnce).to.be.true;
+    });
   });
 });
