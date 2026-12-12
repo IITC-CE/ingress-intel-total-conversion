@@ -60,6 +60,7 @@ globalThis.window = {
   isApp: false,
   postAjax: () => {},
   startRefreshTimeout: () => {},
+  addResumeFunction: () => {},
   useAppPanes: () => false,
   useAndroidPanes: () => false,
   show: () => {},
@@ -207,7 +208,6 @@ if (!String.prototype.autoLink) {
 globalThis.IITC = {
   idle: {
     isIdle: () => false,
-    addResumeFunction: () => {},
   },
   search: {
     Query: {},

@@ -12,7 +12,7 @@ IITC.idle = {};
 // performance.now() ignores changes to the system clock
 let lastActivity = performance.now();
 // true from the time isIdle first finds the user idle until the next reset
-// a module that finds the user idle stops its work until reset runs the resume functions
+// a module that finds the user idle stops its work until reset fires the idleResume hook
 // reset uses this flag and not only the time: when a hidden page becomes visible, the limit increases
 let idleSeen = false;
 
@@ -33,8 +33,8 @@ const idleNow = () => {
  */
 IITC.idle.reset = function () {
   const wasIdle = idleSeen || idleNow();
-  // set the user active before the resume functions run
-  // thus they do not find the user idle, and a reset or an error in them does not run them again
+  // set the user active before the idleResume hook runs
+  // thus its handlers do not find the user idle, and a reset in them does not run them again
   lastActivity = performance.now();
   idleSeen = false;
   IITC.idle._timeLimit = window.MAX_IDLE_TIME;
@@ -42,9 +42,7 @@ IITC.idle.reset = function () {
   // update immediately when the user comes back
   if (wasIdle) {
     log.debug('idleReset: leaving idle mode');
-    $.each(IITC.idle._onResumeFunctions, function (ind, f) {
-      f();
-    });
+    IITC.hooks.fire('idleResume');
   }
 };
 
@@ -110,18 +108,6 @@ IITC.idle.isIdle = function () {
   return idle;
 };
 
-IITC.idle._onResumeFunctions = [];
-
-/**
- * Registers a function to be called when the user resumes from being idle.
- *
- * @memberof IITC.idle
- * @param {Function} f The function to be executed on resume.
- */
-IITC.idle.addResumeFunction = function (f) {
-  IITC.idle._onResumeFunctions.push(f);
-};
-
 // seconds since the last user activity
 // the Android app writes 0 to reset the timer
 Object.defineProperty(window, 'idleTime', {
@@ -144,6 +130,4 @@ IITC.registerLegacyAliases(IITC.idle, {
   idleSet: 'set',
   setupIdle: 'setup',
   isIdle: 'isIdle',
-  _onResumeFunctions: '_onResumeFunctions',
-  addResumeFunction: 'addResumeFunction',
 });

@@ -366,3 +366,17 @@ window.decodeArray = {
    */
   portalDetail: (a) => IITC.portal.decode(a, 'detailed'),
 };
+
+/**
+ * Registers a function to be called when the user resumes from being idle.
+ * Unlike a hook handler, the function does not stop the other handlers when it returns false
+ *
+ * @deprecated use `IITC.hooks.on('idleResume', callback)` instead
+ * @function addResumeFunction
+ * @param {Function} f - The function to be executed on resume
+ */
+window.addResumeFunction = (f) => {
+  IITC.hooks.on('idleResume', () => {
+    f();
+  });
+};
