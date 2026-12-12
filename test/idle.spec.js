@@ -150,7 +150,7 @@ describe('IITC.idle', () => {
       IITC.hooks.on('idleResume', resume);
       IITC.idle.enter();
 
-      document.body.dispatchEvent(new document.defaultView.KeyboardEvent('keypress', { bubbles: true }));
+      document.body.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { bubbles: true }));
 
       expect(IITC.idle.isIdle()).to.be.false;
       expect(resume.calledOnce).to.be.true;
