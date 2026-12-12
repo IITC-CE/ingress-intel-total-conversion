@@ -537,7 +537,7 @@ describe('IITC.comm.requestChannel', () => {
   });
 
   it('skips the request and refreshes the status bar when idle', () => {
-    sinon.stub(window, 'isIdle').returns(true);
+    sinon.stub(IITC.idle, 'isIdle').returns(true);
     const update = sinon.stub(IITC.statusbar.map, 'update');
     const postAjax = sinon.stub(window, 'postAjax');
 

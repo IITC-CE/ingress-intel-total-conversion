@@ -54,10 +54,8 @@ globalThis.window = {
   dialog: () => {},
   isSmartphone: () => false,
   isApp: false,
-  isIdle: () => false,
   postAjax: () => {},
   startRefreshTimeout: () => {},
-  addResumeFunction: () => {},
   useAppPanes: () => false,
   useAndroidPanes: () => false,
   show: () => {},
@@ -203,6 +201,10 @@ if (!String.prototype.autoLink) {
 
 // iitc
 globalThis.IITC = {
+  idle: {
+    isIdle: () => false,
+    addResumeFunction: () => {},
+  },
   search: {
     Query: {},
   },
