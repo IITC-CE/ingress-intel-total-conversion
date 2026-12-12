@@ -15,14 +15,15 @@ let lastActivity = performance.now();
 // a module that finds the user idle stops its work until reset fires the idleResume hook
 // reset uses this flag and not only the time: when a hidden page becomes visible, the limit increases
 let idleSeen = false;
-
-IITC.idle._timeLimit = window.MAX_IDLE_TIME;
+// set makes the user idle at once, until the next reset
+let idleForced = false;
 
 // tells if the user is idle now, without side effects
 // a hidden page has a limit of REFRESH seconds or less
 const idleNow = () => {
+  if (idleForced) return true;
   const hidden = document.hidden || document.webkitHidden || document.mozHidden || document.msHidden || false;
-  const limit = hidden ? Math.min(IITC.idle._timeLimit, window.REFRESH) : IITC.idle._timeLimit;
+  const limit = hidden ? Math.min(window.MAX_IDLE_TIME, window.REFRESH) : window.MAX_IDLE_TIME;
   return performance.now() - lastActivity >= limit * 1000;
 };
 
@@ -37,7 +38,7 @@ IITC.idle.reset = function () {
   // thus its handlers do not find the user idle, and a reset in them does not run them again
   lastActivity = performance.now();
   idleSeen = false;
-  IITC.idle._timeLimit = window.MAX_IDLE_TIME;
+  idleForced = false;
 
   // update immediately when the user comes back
   if (wasIdle) {
@@ -54,7 +55,7 @@ IITC.idle.reset = function () {
 IITC.idle.set = function () {
   var wasIdle = IITC.idle.isIdle();
 
-  IITC.idle._timeLimit = 0; // a zero time here will cause idle to start immediately
+  idleForced = true;
   idleSeen = true;
 
   if (!wasIdle && IITC.idle.isIdle()) {
@@ -125,7 +126,6 @@ Object.defineProperty(window, 'idleTime', {
 });
 
 IITC.registerLegacyAliases(IITC.idle, {
-  _idleTimeLimit: '_timeLimit',
   idleReset: 'reset',
   idleSet: 'set',
   setupIdle: 'setup',

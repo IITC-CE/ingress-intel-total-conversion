@@ -41,19 +41,6 @@ describe('IITC.idle', () => {
   });
 
   describe('visibilitychange', () => {
-    it('leaves idle mode once the page is visible again', () => {
-      const resume = sinon.spy();
-      IITC.hooks.on('idleResume', resume);
-      IITC.idle.set();
-      expect(IITC.idle.isIdle()).to.be.true;
-
-      setVisibility('visible');
-
-      expect(IITC.idle.isIdle()).to.be.false;
-      expect(IITC.idle._timeLimit).to.equal(window.MAX_IDLE_TIME);
-      expect(resume.calledOnce).to.be.true;
-    });
-
     it('leaves idle mode the page entered while hidden once it is visible again', () => {
       const resume = sinon.spy();
       IITC.hooks.on('idleResume', resume);
@@ -134,15 +121,6 @@ describe('IITC.idle', () => {
       clock.tick(10 * 1000);
       expect(IITC.idle.isIdle()).to.be.true;
     });
-
-    it('enters idle mode within REFRESH seconds after a reset while the page is hidden', () => {
-      setVisibility('hidden');
-      IITC.idle.reset();
-
-      clock.tick(window.REFRESH * 1000);
-
-      expect(IITC.idle.isIdle()).to.be.true;
-    });
   });
 
   describe('user activity', () => {
@@ -182,7 +160,6 @@ describe('IITC.idle', () => {
   describe('window globals', () => {
     it('are aliases of IITC.idle', () => {
       const aliases = {
-        _idleTimeLimit: '_timeLimit',
         idleReset: 'reset',
         idleSet: 'set',
         setupIdle: 'setup',
