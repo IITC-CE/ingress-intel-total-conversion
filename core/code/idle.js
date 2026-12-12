@@ -15,7 +15,7 @@ let lastActivity = performance.now();
 // a module that finds the user idle stops its work until reset fires the idleResume hook
 // reset uses this flag and not only the time: when a hidden page becomes visible, the limit increases
 let idleSeen = false;
-// set makes the user idle at once, until the next reset
+// enter makes the user idle at once, until the next reset
 let idleForced = false;
 
 // tells if the user is idle now, without side effects
@@ -42,7 +42,7 @@ IITC.idle.reset = function () {
 
   // update immediately when the user comes back
   if (wasIdle) {
-    log.debug('idleReset: leaving idle mode');
+    log.debug('idle: leaving idle mode');
     IITC.hooks.fire('idleResume');
   }
 };
@@ -52,14 +52,14 @@ IITC.idle.reset = function () {
  *
  * @memberof IITC.idle
  */
-IITC.idle.set = function () {
+IITC.idle.enter = function () {
   var wasIdle = IITC.idle.isIdle();
 
   idleForced = true;
   idleSeen = true;
 
   if (!wasIdle && IITC.idle.isIdle()) {
-    log.debug('idleSet: entering idle mode');
+    log.debug('idle: entering idle mode on request');
   }
 };
 
@@ -83,8 +83,9 @@ var idleMouseMove = function (e) {
  * Initializes the idle handling setup, attaching necessary event listeners.
  *
  * @memberof IITC.idle
+ * @private
  */
-IITC.idle.setup = function () {
+IITC.idle._setup = function () {
   $('body').on('keypress', IITC.idle.reset);
   $('body').on('mousemove', idleMouseMove);
 
@@ -104,7 +105,8 @@ IITC.idle.isIdle = function () {
   const idle = idleNow();
   if (idle && !idleSeen) {
     idleSeen = true;
-    log.debug('isIdle: entering idle mode');
+    const seconds = Math.floor((performance.now() - lastActivity) / 1000);
+    log.debug(`idle: entering idle mode, no activity for ${seconds} s`);
   }
   return idle;
 };
@@ -127,7 +129,7 @@ Object.defineProperty(window, 'idleTime', {
 
 IITC.registerLegacyAliases(IITC.idle, {
   idleReset: 'reset',
-  idleSet: 'set',
-  setupIdle: 'setup',
+  idleSet: 'enter',
+  setupIdle: '_setup',
   isIdle: 'isIdle',
 });

@@ -22,7 +22,7 @@ describe('IITC.idle', () => {
   let clock;
 
   before(() => {
-    IITC.idle.setup();
+    IITC.idle._setup();
   });
 
   beforeEach(() => {
@@ -58,7 +58,7 @@ describe('IITC.idle', () => {
     it('keeps the page idle while it is still hidden', () => {
       const resume = sinon.spy();
       IITC.hooks.on('idleResume', resume);
-      IITC.idle.set();
+      IITC.idle.enter();
 
       setVisibility('hidden');
 
@@ -78,12 +78,12 @@ describe('IITC.idle', () => {
 
   describe('idleResume hook', () => {
     // the resume functions of chat and artifacts call isIdle and stop again if it is true
-    it('handlers find the user active after set', () => {
+    it('handlers find the user active after enter', () => {
       let idleDuringResume;
       IITC.hooks.on('idleResume', () => {
         idleDuringResume = IITC.idle.isIdle();
       });
-      IITC.idle.set();
+      IITC.idle.enter();
 
       IITC.idle.reset();
 
@@ -128,7 +128,7 @@ describe('IITC.idle', () => {
       const resume = sinon.spy();
       moveMouse(100, 100);
       IITC.hooks.on('idleResume', resume);
-      IITC.idle.set();
+      IITC.idle.enter();
 
       moveMouse(104, 100);
 
@@ -138,7 +138,7 @@ describe('IITC.idle', () => {
 
     it('ignores a mouse move of 3 pixels or less', () => {
       moveMouse(100, 100);
-      IITC.idle.set();
+      IITC.idle.enter();
 
       moveMouse(103, 100);
 
@@ -148,7 +148,7 @@ describe('IITC.idle', () => {
     it('leaves idle mode on a key press', () => {
       const resume = sinon.spy();
       IITC.hooks.on('idleResume', resume);
-      IITC.idle.set();
+      IITC.idle.enter();
 
       document.body.dispatchEvent(new document.defaultView.KeyboardEvent('keypress', { bubbles: true }));
 
@@ -161,8 +161,8 @@ describe('IITC.idle', () => {
     it('are aliases of IITC.idle', () => {
       const aliases = {
         idleReset: 'reset',
-        idleSet: 'set',
-        setupIdle: 'setup',
+        idleSet: 'enter',
+        setupIdle: '_setup',
         isIdle: 'isIdle',
       };
       for (const [oldName, newName] of Object.entries(aliases)) {
@@ -201,7 +201,7 @@ describe('IITC.idle', () => {
         throw new Error('resume failed');
       });
       window.addResumeFunction(resume);
-      IITC.idle.set();
+      IITC.idle.enter();
 
       IITC.idle.reset();
 
