@@ -397,7 +397,7 @@ const _requestRunning = {};
  */
 function requestChannel(channel, getOlderMsgs, isRetry) {
   if (_requestRunning[channel] && !isRetry) return;
-  if (window.isIdle()) return IITC.statusbar.map.update();
+  if (IITC.idle.isIdle()) return IITC.statusbar.map.update();
   _requestRunning[channel] = true;
   document.querySelector(`#chatcontrols a[data-channel='${channel}']`)?.classList.add('loading');
 

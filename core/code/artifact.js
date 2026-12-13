@@ -29,7 +29,7 @@ window.artifact.setup = function () {
   window.artifact.idle = false;
   window.artifact.clearData();
 
-  window.addResumeFunction(window.artifact.idleResume);
+  IITC.hooks.on('idleResume', window.artifact.idleResume);
 
   // move the initial data request onto a very short timer. prevents thrown exceptions causing IITC boot failures
   setTimeout(window.artifact.requestData, 1);
@@ -52,7 +52,7 @@ window.artifact.setup = function () {
  * @function window.artifact.requestData
  */
 window.artifact.requestData = function () {
-  if (window.isIdle()) {
+  if (IITC.idle.isIdle()) {
     window.artifact.idle = true;
   } else {
     window.postAjax('getArtifactPortals', {}, window.artifact.handleSuccess, window.artifact.handleFailure);

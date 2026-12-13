@@ -607,7 +607,7 @@ chat.setup = () => {
 chat.setupTime = () => {
   const inputTime = document.querySelector('#chatinput time');
   const updateTime = () => {
-    if (window.isIdle()) return;
+    if (IITC.idle.isIdle()) return;
     const d = new Date();
     let h = `${d.getHours()}`;
     if (h.length === 1) h = `0${h}`;
@@ -618,7 +618,7 @@ chat.setupTime = () => {
     setTimeout(updateTime, (60 - d.getSeconds()) * 1000 + 1);
   };
   updateTime();
-  window.addResumeFunction(updateTime);
+  IITC.hooks.on('idleResume', updateTime);
 };
 
 //

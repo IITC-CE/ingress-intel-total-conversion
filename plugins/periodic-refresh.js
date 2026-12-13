@@ -5,6 +5,7 @@
 // @description    For use for unattended display screens only, this plugin causes idle mode to be left once per hour.
 
 /* exported setup, changelog --eslint */
+/* global IITC -- eslint */
 
 var changelog = [
   {
@@ -25,7 +26,7 @@ window.plugin.periodicRefresh = function () {};
 
 window.plugin.periodicRefresh.wakeup = function () {
   console.log('periodicRefresh: timer fired - leaving idle mode');
-  window.idleReset();
+  IITC.idle.reset();
 };
 
 window.plugin.periodicRefresh.setup = function () {

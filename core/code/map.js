@@ -426,9 +426,9 @@ IITC.map.setup = function () {
 
   // set a 'moveend' handler for the map to clear idle state. e.g. after mobile 'my location' is used.
   // possibly some cases when resizing desktop browser too
-  map.on('moveend', window.idleReset);
+  map.on('moveend', IITC.idle.reset);
 
-  window.addResumeFunction(function () {
+  IITC.hooks.on('idleResume', () => {
     window.startRefreshTimeout(window.ON_MOVE_REFRESH * 1000);
   });
 

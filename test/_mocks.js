@@ -60,7 +60,6 @@ globalThis.window = {
   isApp: false,
   postAjax: () => {},
   startRefreshTimeout: () => {},
-  addResumeFunction: () => {},
   useAppPanes: () => false,
   useAndroidPanes: () => false,
   show: () => {},
