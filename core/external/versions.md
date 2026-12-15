@@ -45,6 +45,19 @@
   leaflet.canvas-markers.js: 33af7553618b13b7f8d809c4ae71668e7cb49e27
   used in: ornaments.js
 
+* https://github.com/maplibre/maplibre-gl-leaflet
+  0.1.3
+  leaflet-maplibre-gl.js: https://registry.npmjs.org/@maplibre/maplibre-gl-leaflet/-/maplibre-gl-leaflet-0.1.3.tgz (package/leaflet-maplibre-gl.js)
+  used in: map.js (CARTO layers)
+
+
+### MapLibre:
+
+* https://github.com/maplibre/maplibre-gl-js
+  5.24.1
+  maplibre-gl.js, maplibre-gl.css: https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-5.24.1.tgz (package/dist/)
+  used in: map.js (CARTO layers)
+
 
 ### Other:
 

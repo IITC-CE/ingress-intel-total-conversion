@@ -1,4 +1,5 @@
 @import 'styles/printing.css'; /* not sure if this must be first */
+@import 'external/maplibre-gl.css';
 @import 'styles/leaflet.css';
 @import 'styles/chat.css';
 @import 'styles/sidebar.css';
