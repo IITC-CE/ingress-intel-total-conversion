@@ -6,8 +6,6 @@
  * @module request_handling
  */
 
-window.activeRequests = [];
-window.failedRequestCount = 0;
 window.statusTotalMapTiles = 0;
 window.statusCachedMapTiles = 0;
 window.statusSuccessMapTiles = 0;
@@ -29,10 +27,7 @@ window.requests._lastRefreshTime = 0;
  * @function window.requests.add
  * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
  */
-window.requests.add = function (ajax) {
-  window.activeRequests.push(ajax);
-  IITC.statusbar.map.update();
-};
+window.requests.add = (ajax) => IITC.requests._add(ajax);
 
 /**
  * Removes an AJAX request from the activeRequests array and updates the status.
@@ -40,28 +35,14 @@ window.requests.add = function (ajax) {
  * @function window.requests.remove
  * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
  */
-window.requests.remove = function (ajax) {
-  const index = window.activeRequests.indexOf(ajax);
-  if (index !== -1) window.activeRequests.splice(index, 1);
-  IITC.statusbar.map.update();
-};
+window.requests.remove = (ajax) => IITC.requests._remove(ajax);
 
 /**
  * Aborts all active AJAX requests and resets related variables and status.
  *
  * @function window.requests.abort
  */
-window.requests.abort = function () {
-  // an aborted request removes itself from the list, thus iterate over a copy
-  $.each(window.activeRequests.slice(), function (ind, actReq) {
-    if (actReq) actReq.abort();
-  });
-
-  window.activeRequests = [];
-  window.failedRequestCount = 0;
-
-  IITC.statusbar.map.update();
-};
+window.requests.abort = () => IITC.requests._abortAll();
 
 /**
  * Sets a timeout for the next automatic refresh of data. Ensures only one timeout is queued.

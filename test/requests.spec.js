@@ -104,8 +104,8 @@ describe('postAjax', () => {
     window.niantic_params = { CURRENT_VERSION: VERSION };
     window.activeRequests = [];
     window.failedRequestCount = 0;
-    delete window.latestFailedRequestTime;
-    delete window.blockOutOfDateRequests;
+    window.latestFailedRequestTime = undefined;
+    window.blockOutOfDateRequests = false;
     statusbar = { update: sinon.spy() };
     IITC.statusbar = { map: statusbar };
     dialog = sinon.stub(window, 'dialog');
@@ -275,7 +275,7 @@ describe('postAjax', () => {
     expect(dialog.calledOnce).to.be.true;
 
     dialog.firstCall.args[0].close();
-    expect(window.blockOutOfDateRequests).to.be.undefined;
+    expect(window.blockOutOfDateRequests).to.be.false;
 
     window.postAjax('getPortalDetails', {}, () => {});
     expect(sent).to.have.lengthOf(3);

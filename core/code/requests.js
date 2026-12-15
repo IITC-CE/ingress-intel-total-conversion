@@ -1,12 +1,53 @@
+/* global IITC -- eslint */
+
 /**
- * @file This file provides functions for sending AJAX requests to the Ingress API.
- * @module send_request
+ * Sends requests to the Intel API and tracks the active ones
+ *
+ * @memberof IITC
+ * @namespace requests
  */
+IITC.requests = {};
+
+/**
+ * Requests sent and not finished yet
+ *
+ * @memberof IITC.requests
+ * @type {jqXHR[]}
+ * @private
+ */
+IITC.requests._active = [];
+
+/**
+ * Number of the failed requests
+ *
+ * @memberof IITC.requests
+ * @type {number}
+ * @private
+ */
+IITC.requests._failedCount = 0;
+
+/**
+ * Time of the latest failed request, in milliseconds since the epoch
+ *
+ * @memberof IITC.requests
+ * @type {number|undefined}
+ * @private
+ */
+IITC.requests._latestFailureTime = undefined;
+
+/**
+ * True while a prompt blocks all requests
+ *
+ * @memberof IITC.requests
+ * @type {boolean}
+ * @private
+ */
+IITC.requests._blocked = false;
 
 /**
  * Sends an AJAX POST request to the Ingress API.
  *
- * @function postAjax
+ * @memberof IITC.requests
  * @param {string} action - The last part of the URL, automatically appended to the Ingress API endpoint.
  * @param {Object} data - JSON data to post. The method is derived automatically from action but may be overridden.
  *                        Expects to be given a Hash. Strings are not supported.
@@ -14,26 +55,26 @@
  * @param {Function} errorCallback - Function to call on error. Additionally, it is logged if the request failed.
  * @returns {jqXHR} The jQuery wrapped XMLHttpRequest object.
  */
-window.postAjax = function (action, data, successCallback, errorCallback) {
+IITC.requests.post = function (action, data, successCallback, errorCallback) {
   // state management functions... perhaps should be outside of this func?
 
   // var remove = function(data, textStatus, jqXHR) { window.requests.remove(jqXHR); };
   // var errCnt = function(jqXHR) { window.failedRequestCount++; window.requests.remove(jqXHR); };
 
-  if (window.latestFailedRequestTime && window.latestFailedRequestTime < Date.now() - 120 * 1000) {
+  if (IITC.requests._latestFailureTime && IITC.requests._latestFailureTime < Date.now() - 120 * 1000) {
     // no errors in the last two minutes - clear the error count
-    window.failedRequestCount = 0;
-    window.latestFailedRequestTime = undefined;
+    IITC.requests._failedCount = 0;
+    IITC.requests._latestFailureTime = undefined;
   }
 
   var onError = function (jqXHR, textStatus, errorThrown) {
     if (textStatus === 'parsererror' && errorThrown instanceof SyntaxError) {
-      window.userLoggedOutPrompt();
+      IITC.requests._userLoggedOutPrompt();
     }
-    window.requests.remove(jqXHR);
-    window.failedRequestCount++;
+    IITC.requests._remove(jqXHR);
+    IITC.requests._failedCount++;
 
-    window.latestFailedRequestTime = Date.now();
+    IITC.requests._latestFailureTime = Date.now();
 
     // pass through to the user error func, if one exists
     if (errorCallback) {
@@ -42,26 +83,26 @@ window.postAjax = function (action, data, successCallback, errorCallback) {
   };
 
   var onSuccess = function (data, textStatus, jqXHR) {
-    window.requests.remove(jqXHR);
+    IITC.requests._remove(jqXHR);
 
     // the Niantic server can return a HTTP success, but the JSON response contains an error. handle that sensibly
     if (data && data.error && data.error === 'out of date') {
-      window.failedRequestCount++;
+      IITC.requests._failedCount++;
       // let's call the error callback in thos case...
       if (errorCallback) {
         errorCallback(jqXHR, textStatus, "data.error == 'out of date'");
       }
 
-      window.outOfDateUserPrompt();
+      IITC.requests._outOfDateUserPrompt();
     } else {
       successCallback(data, textStatus, jqXHR);
     }
   };
 
   // we set this flag when we want to block all requests due to having an out of date CURRENT_VERSION
-  if (window.blockOutOfDateRequests) {
-    window.failedRequestCount++;
-    window.latestFailedRequestTime = Date.now();
+  if (IITC.requests._blocked) {
+    IITC.requests._failedCount++;
+    IITC.requests._latestFailureTime = Date.now();
 
     // call the error callback, if one exists
     if (errorCallback) {
@@ -91,7 +132,7 @@ window.postAjax = function (action, data, successCallback, errorCallback) {
     },
   });
 
-  window.requests.add(result);
+  IITC.requests._add(result);
 
   return result;
 };
@@ -100,12 +141,13 @@ window.postAjax = function (action, data, successCallback, errorCallback) {
  * Displays a dialog prompt to the user when the IITC version is out of date.
  * Blocks all requests while the dialog is open.
  *
- * @function outOfDateUserPrompt
+ * @memberof IITC.requests
+ * @private
  */
-window.outOfDateUserPrompt = function () {
+IITC.requests._outOfDateUserPrompt = function () {
   // we block all requests while the dialog is open.
-  if (!window.blockOutOfDateRequests) {
-    window.blockOutOfDateRequests = true;
+  if (!IITC.requests._blocked) {
+    IITC.requests._blocked = true;
 
     window.dialog({
       title: 'Reload IITC',
@@ -124,7 +166,7 @@ window.outOfDateUserPrompt = function () {
         },
       },
       close: function () {
-        delete window.blockOutOfDateRequests;
+        IITC.requests._blocked = false;
       },
     });
   }
@@ -134,12 +176,13 @@ window.outOfDateUserPrompt = function () {
  * Displays a dialog prompt to the user when they appear to be logged out.
  * Blocks all requests while the dialog is open.
  *
- * @function userLoggedOutPrompt
+ * @memberof IITC.requests
+ * @private
  */
-window.userLoggedOutPrompt = function () {
+IITC.requests._userLoggedOutPrompt = function () {
   // Block all requests while the dialog is open.
-  if (!window.blockOutOfDateRequests) {
-    window.blockOutOfDateRequests = true;
+  if (!IITC.requests._blocked) {
+    IITC.requests._blocked = true;
 
     window.dialog({
       title: 'Log into Intel',
@@ -159,8 +202,61 @@ window.userLoggedOutPrompt = function () {
         },
       },
       close: function () {
-        delete window.blockOutOfDateRequests;
+        IITC.requests._blocked = false;
       },
     });
   }
 };
+
+/**
+ * Adds a request to the active requests and updates the status bar
+ *
+ * @memberof IITC.requests
+ * @private
+ * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
+ */
+IITC.requests._add = function (ajax) {
+  IITC.requests._active.push(ajax);
+  IITC.statusbar.map.update();
+};
+
+/**
+ * Removes a request from the active requests and updates the status bar
+ *
+ * @memberof IITC.requests
+ * @private
+ * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
+ */
+IITC.requests._remove = function (ajax) {
+  const index = IITC.requests._active.indexOf(ajax);
+  if (index !== -1) IITC.requests._active.splice(index, 1);
+  IITC.statusbar.map.update();
+};
+
+/**
+ * Aborts all active requests, clears the failure count and updates the status bar
+ *
+ * @memberof IITC.requests
+ * @private
+ */
+IITC.requests._abortAll = function () {
+  // an aborted request removes itself from the list, thus iterate over a copy
+  $.each(IITC.requests._active.slice(), function (ind, actReq) {
+    if (actReq) actReq.abort();
+  });
+
+  IITC.requests._active = [];
+  IITC.requests._failedCount = 0;
+
+  IITC.statusbar.map.update();
+};
+
+IITC.registerLegacyAliases(IITC.requests, {
+  postAjax: 'post',
+  outOfDateUserPrompt: '_outOfDateUserPrompt',
+  userLoggedOutPrompt: '_userLoggedOutPrompt',
+  activeRequests: '_active',
+  failedRequestCount: '_failedCount',
+  latestFailedRequestTime: '_latestFailureTime',
+  blockOutOfDateRequests: '_blocked',
+});
