@@ -36,7 +36,7 @@ const apply = (descriptors) => {
 
 const mocks = snapshot();
 await import('../core/code/requests.js');
-await import('../core/code/request_handling.js');
+await import('../core/code/chat_refresh.js');
 const modules = snapshot();
 apply(mocks);
 
