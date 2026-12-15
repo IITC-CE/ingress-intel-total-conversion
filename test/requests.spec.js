@@ -191,15 +191,29 @@ describe('postAjax', () => {
     expect(window.latestFailedRequestTime).to.be.undefined;
   });
 
-  it('passes abort to the error callback of an aborted request', () => {
-    const error = sinon.spy();
-    const jqXHR = window.postAjax('getPlexts', {}, () => {}, error);
+  it('aborts every active request with requests.abort', () => {
+    const errors = [1, 2, 3, 4].map(() => sinon.spy());
+    const requests = errors.map((error) => window.postAjax('getPlexts', {}, () => {}, error));
 
-    jqXHR.abort();
+    window.requests.abort();
 
-    expect(error.calledOnce).to.be.true;
-    expect(error.firstCall.args).to.deep.equal([jqXHR, 'abort', 'abort']);
+    errors.forEach((error, i) => {
+      expect(error.calledOnce).to.be.true;
+      expect(error.firstCall.args).to.deep.equal([requests[i], 'abort', 'abort']);
+    });
     expect(window.activeRequests).to.be.empty;
+    expect(window.failedRequestCount).to.equal(0);
+  });
+
+  it('keeps the active requests when requests.remove gets a request not in the list', () => {
+    const first = {};
+    const second = {};
+    window.requests.add(first);
+    window.requests.add(second);
+
+    window.requests.remove({});
+
+    expect(window.activeRequests).to.deep.equal([first, second]);
   });
 
   it('reports an out of date response as an error and blocks the requests', () => {

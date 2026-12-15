@@ -41,7 +41,8 @@ window.requests.add = function (ajax) {
  * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
  */
 window.requests.remove = function (ajax) {
-  window.activeRequests.splice(window.activeRequests.indexOf(ajax), 1);
+  const index = window.activeRequests.indexOf(ajax);
+  if (index !== -1) window.activeRequests.splice(index, 1);
   IITC.statusbar.map.update();
 };
 
@@ -51,7 +52,8 @@ window.requests.remove = function (ajax) {
  * @function window.requests.abort
  */
 window.requests.abort = function () {
-  $.each(window.activeRequests, function (ind, actReq) {
+  // an aborted request removes itself from the list, thus iterate over a copy
+  $.each(window.activeRequests.slice(), function (ind, actReq) {
     if (actReq) actReq.abort();
   });
 
