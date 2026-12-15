@@ -74,7 +74,7 @@ class FakeXHR {
   }
 }
 
-describe('postAjax', () => {
+describe('IITC.requests', () => {
   let clock;
   let dialog;
   let statusbar;
@@ -102,10 +102,10 @@ describe('postAjax', () => {
     clock = sinon.useFakeTimers({ now: 1000000, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     sent.length = 0;
     window.niantic_params = { CURRENT_VERSION: VERSION };
-    window.activeRequests = [];
-    window.failedRequestCount = 0;
-    window.latestFailedRequestTime = undefined;
-    window.blockOutOfDateRequests = false;
+    IITC.requests._active = [];
+    IITC.requests._failedCount = 0;
+    IITC.requests._latestFailureTime = undefined;
+    IITC.requests._blocked = false;
     statusbar = { update: sinon.spy() };
     IITC.statusbar = { map: statusbar };
     dialog = sinon.stub(window, 'dialog');
@@ -114,14 +114,14 @@ describe('postAjax', () => {
 
   afterEach(() => {
     // end the requests a spec leaves open, as jQuery counts them in $.active
-    window.activeRequests.slice().forEach((request) => request.abort?.());
+    IITC.requests._active.slice().forEach((request) => request.abort?.());
     clock.restore();
     dialog.restore();
   });
 
   it('posts the data and the version as JSON to /r/<action>', () => {
     const data = { guid: 'guid1' };
-    window.postAjax('getPortalDetails', data, () => {});
+    IITC.requests.post('getPortalDetails', data, () => {});
 
     expect(sent).to.have.lengthOf(1);
     const request = sent[0];
@@ -136,36 +136,36 @@ describe('postAjax', () => {
   it('passes the parsed response to the success callback', () => {
     const success = sinon.spy();
     const error = sinon.spy();
-    const jqXHR = window.postAjax('getPortalDetails', { guid: 'guid1' }, success, error);
+    const jqXHR = IITC.requests.post('getPortalDetails', { guid: 'guid1' }, success, error);
 
     sent[0].respond(200, '{"result":[1,2]}');
 
     expect(success.calledOnce).to.be.true;
     expect(success.firstCall.args).to.deep.equal([{ result: [1, 2] }, 'success', jqXHR]);
     expect(error.called).to.be.false;
-    expect(window.failedRequestCount).to.equal(0);
+    expect(IITC.requests._failedCount).to.equal(0);
   });
 
-  it('keeps a request in activeRequests until it ends', () => {
+  it('keeps a request in the active requests until it ends', () => {
     const noop = () => {};
-    const first = window.postAjax('getPortalDetails', {}, noop, noop);
-    const second = window.postAjax('getPortalDetails', {}, noop, noop);
+    const first = IITC.requests.post('getPortalDetails', {}, noop, noop);
+    const second = IITC.requests.post('getPortalDetails', {}, noop, noop);
 
-    expect(window.activeRequests).to.deep.equal([first, second]);
+    expect(IITC.requests._active).to.deep.equal([first, second]);
     expect(statusbar.update.calledTwice).to.be.true;
 
     sent[0].respond(200, '{}');
-    expect(window.activeRequests).to.deep.equal([second]);
+    expect(IITC.requests._active).to.deep.equal([second]);
 
     sent[1].respond(500, '', 'Internal Server Error');
-    expect(window.activeRequests).to.be.empty;
+    expect(IITC.requests._active).to.be.empty;
     expect(statusbar.update.callCount).to.equal(4);
   });
 
   it('counts a failed request and passes the error to the error callback', () => {
     const success = sinon.spy();
     const error = sinon.spy();
-    const jqXHR = window.postAjax('getPortalDetails', {}, success, error);
+    const jqXHR = IITC.requests.post('getPortalDetails', {}, success, error);
 
     sent[0].respond(500, '', 'Internal Server Error');
 
@@ -173,68 +173,68 @@ describe('postAjax', () => {
     expect(error.calledOnce).to.be.true;
     expect(error.firstCall.args).to.deep.equal([jqXHR, 'error', 'Internal Server Error']);
     expect(jqXHR.status).to.equal(500);
-    expect(window.failedRequestCount).to.equal(1);
-    expect(window.latestFailedRequestTime).to.equal(Date.now());
+    expect(IITC.requests._failedCount).to.equal(1);
+    expect(IITC.requests._latestFailureTime).to.equal(Date.now());
   });
 
   it('clears the failure count with the next request, two minutes after the last failure', () => {
-    window.postAjax('getPortalDetails', {}, () => {});
+    IITC.requests.post('getPortalDetails', {}, () => {});
     sent[0].respond(500, '', 'Internal Server Error');
 
     clock.tick(120 * 1000);
-    window.postAjax('getPortalDetails', {}, () => {});
-    expect(window.failedRequestCount).to.equal(1);
+    IITC.requests.post('getPortalDetails', {}, () => {});
+    expect(IITC.requests._failedCount).to.equal(1);
 
     clock.tick(1);
-    window.postAjax('getPortalDetails', {}, () => {});
-    expect(window.failedRequestCount).to.equal(0);
-    expect(window.latestFailedRequestTime).to.be.undefined;
+    IITC.requests.post('getPortalDetails', {}, () => {});
+    expect(IITC.requests._failedCount).to.equal(0);
+    expect(IITC.requests._latestFailureTime).to.be.undefined;
   });
 
-  it('aborts every active request with requests.abort', () => {
+  it('aborts every active request', () => {
     const errors = [1, 2, 3, 4].map(() => sinon.spy());
-    const requests = errors.map((error) => window.postAjax('getPlexts', {}, () => {}, error));
+    const requests = errors.map((error) => IITC.requests.post('getPlexts', {}, () => {}, error));
 
-    window.requests.abort();
+    IITC.requests._abortAll();
 
     errors.forEach((error, i) => {
       expect(error.calledOnce).to.be.true;
       expect(error.firstCall.args).to.deep.equal([requests[i], 'abort', 'abort']);
     });
-    expect(window.activeRequests).to.be.empty;
-    expect(window.failedRequestCount).to.equal(0);
+    expect(IITC.requests._active).to.be.empty;
+    expect(IITC.requests._failedCount).to.equal(0);
   });
 
-  it('keeps the active requests when requests.remove gets a request not in the list', () => {
+  it('keeps the active requests when _remove gets a request not in the list', () => {
     const first = {};
     const second = {};
-    window.requests.add(first);
-    window.requests.add(second);
+    IITC.requests._add(first);
+    IITC.requests._add(second);
 
-    window.requests.remove({});
+    IITC.requests._remove({});
 
-    expect(window.activeRequests).to.deep.equal([first, second]);
+    expect(IITC.requests._active).to.deep.equal([first, second]);
   });
 
   it('reports an out of date response as an error and blocks the requests', () => {
     const success = sinon.spy();
     const error = sinon.spy();
-    const jqXHR = window.postAjax('getPortalDetails', {}, success, error);
+    const jqXHR = IITC.requests.post('getPortalDetails', {}, success, error);
 
     sent[0].respond(200, '{"error":"out of date"}');
 
     expect(success.called).to.be.false;
     expect(error.calledOnce).to.be.true;
     expect(error.firstCall.args).to.deep.equal([jqXHR, 'success', "data.error == 'out of date'"]);
-    expect(window.failedRequestCount).to.equal(1);
+    expect(IITC.requests._failedCount).to.equal(1);
     expect(dialog.calledOnce).to.be.true;
     expect(dialog.firstCall.args[0].title).to.equal('Reload IITC');
-    expect(window.blockOutOfDateRequests).to.be.true;
+    expect(IITC.requests._blocked).to.be.true;
   });
 
   it('asks to log in when the response is not JSON, and blocks the requests', () => {
     const error = sinon.spy();
-    const jqXHR = window.postAjax('getPortalDetails', {}, () => {}, error);
+    const jqXHR = IITC.requests.post('getPortalDetails', {}, () => {}, error);
 
     sent[0].respond(200, '<!DOCTYPE html><title>Sign in</title>');
 
@@ -243,23 +243,23 @@ describe('postAjax', () => {
     expect(xhr).to.equal(jqXHR);
     expect(textStatus).to.equal('parsererror');
     expect(errorThrown).to.be.an.instanceof(SyntaxError);
-    expect(window.failedRequestCount).to.equal(1);
+    expect(IITC.requests._failedCount).to.equal(1);
     expect(dialog.calledOnce).to.be.true;
     expect(dialog.firstCall.args[0].title).to.equal('Log into Intel');
-    expect(window.blockOutOfDateRequests).to.be.true;
+    expect(IITC.requests._blocked).to.be.true;
   });
 
   it('sends nothing while the requests are blocked, and calls the error callback later', () => {
-    window.blockOutOfDateRequests = true;
+    IITC.requests._blocked = true;
     const error = sinon.spy();
 
-    const result = window.postAjax('getPortalDetails', {}, () => {}, error);
+    const result = IITC.requests.post('getPortalDetails', {}, () => {}, error);
 
     expect(result).to.be.undefined;
     expect(sent).to.be.empty;
     expect(error.called).to.be.false;
-    expect(window.failedRequestCount).to.equal(1);
-    expect(window.latestFailedRequestTime).to.equal(Date.now());
+    expect(IITC.requests._failedCount).to.equal(1);
+    expect(IITC.requests._latestFailureTime).to.equal(Date.now());
 
     clock.tick(10);
     expect(error.calledOnce).to.be.true;
@@ -267,27 +267,73 @@ describe('postAjax', () => {
   });
 
   it('opens one prompt while the requests are blocked, and unblocks them when it closes', () => {
-    window.postAjax('getPortalDetails', {}, () => {});
-    window.postAjax('getPortalDetails', {}, () => {});
+    IITC.requests.post('getPortalDetails', {}, () => {});
+    IITC.requests.post('getPortalDetails', {}, () => {});
 
     sent[0].respond(200, '{"error":"out of date"}');
     sent[1].respond(200, '{"error":"out of date"}');
     expect(dialog.calledOnce).to.be.true;
 
     dialog.firstCall.args[0].close();
-    expect(window.blockOutOfDateRequests).to.be.false;
+    expect(IITC.requests._blocked).to.be.false;
 
-    window.postAjax('getPortalDetails', {}, () => {});
+    IITC.requests.post('getPortalDetails', {}, () => {});
     expect(sent).to.have.lengthOf(3);
   });
 
   it('runs without an error callback', () => {
-    window.postAjax('getPortalDetails', {}, () => {});
+    IITC.requests.post('getPortalDetails', {}, () => {});
     expect(() => sent[0].respond(500, '', 'Internal Server Error')).to.not.throw();
 
-    window.blockOutOfDateRequests = true;
-    window.postAjax('getPortalDetails', {}, () => {});
+    IITC.requests._blocked = true;
+    IITC.requests.post('getPortalDetails', {}, () => {});
     expect(() => clock.tick(10)).to.not.throw();
-    expect(window.failedRequestCount).to.equal(2);
+    expect(IITC.requests._failedCount).to.equal(2);
+  });
+
+  describe('window globals', () => {
+    it('are aliases of IITC.requests', () => {
+      // values other than the initial ones, so that a missing alias fails
+      IITC.requests._failedCount = 2;
+      IITC.requests._latestFailureTime = 999000;
+      IITC.requests._blocked = true;
+      const aliases = {
+        postAjax: 'post',
+        outOfDateUserPrompt: '_outOfDateUserPrompt',
+        userLoggedOutPrompt: '_userLoggedOutPrompt',
+        activeRequests: '_active',
+        failedRequestCount: '_failedCount',
+        latestFailedRequestTime: '_latestFailureTime',
+        blockOutOfDateRequests: '_blocked',
+      };
+      for (const [oldName, newName] of Object.entries(aliases)) {
+        expect(window[oldName], oldName).to.equal(IITC.requests[newName]);
+      }
+    });
+
+    // comm.js counts a response without a result through the legacy global
+    it('change the state of IITC.requests when assigned', () => {
+      window.failedRequestCount++;
+      window.blockOutOfDateRequests = true;
+
+      expect(IITC.requests._failedCount).to.equal(1);
+      expect(IITC.requests._blocked).to.be.true;
+    });
+
+    it('track and abort the requests through window.requests', () => {
+      const abort = sinon.spy();
+      const request = { abort };
+
+      window.requests.add(request);
+      expect(IITC.requests._active).to.deep.equal([request]);
+
+      window.requests.remove(request);
+      expect(IITC.requests._active).to.be.empty;
+
+      window.requests.add(request);
+      window.requests.abort();
+      expect(abort.calledOnce).to.be.true;
+      expect(IITC.requests._active).to.be.empty;
+    });
   });
 });
