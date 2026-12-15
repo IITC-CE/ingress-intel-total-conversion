@@ -289,7 +289,7 @@ function boot() {
   checkingIntelURL();
   setupIngressMarkers();
   window.extractFromStock();
-  window.setupIdle();
+  IITC.idle._setup();
   IITC.map.tiles.setupParams();
   IITC.map.setup();
   window.setupOMS();

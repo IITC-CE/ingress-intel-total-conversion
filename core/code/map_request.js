@@ -88,7 +88,7 @@ Object.defineProperty(IITC.map.Request.prototype, 'render', {
  */
 IITC.map.Request.prototype.start = function () {
   // setup idle resume function
-  window.addResumeFunction(() => {
+  IITC.hooks.on('idleResume', () => {
     this.idleResume();
   });
 
@@ -238,7 +238,7 @@ IITC.map.Request.prototype.getStatus = function () {
  */
 IITC.map.Request.prototype.refresh = function () {
   // if we're idle, don't refresh
-  if (window.isIdle()) {
+  if (IITC.idle.isIdle()) {
     log.debug('suspending map refresh - is idle');
     this.setStatus('idle');
     this.idle = true;

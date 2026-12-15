@@ -107,7 +107,7 @@ window.requests._onRefreshFunctions = [];
 window.requests._callOnRefreshFunctions = function () {
   window.startRefreshTimeout();
 
-  if (window.isIdle()) {
+  if (IITC.idle.isIdle()) {
     IITC.statusbar.map.update();
     return;
   }

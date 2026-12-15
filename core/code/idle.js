@@ -1,118 +1,132 @@
-/* global log -- eslint */
+/* global IITC, log -- eslint */
 
 /**
- * @file Contains functions and logic to handle the idle state of the user.
- * @module idle
- */
-
-/**
- * Total time of user inactivity in seconds.
+ * Handles the idle state of the user.
  *
- * @name idleTime
- * @type {number}
+ * @memberof IITC
+ * @namespace idle
  */
-window.idleTime = 0;
-window._idleTimeLimit = window.MAX_IDLE_TIME;
+IITC.idle = {};
 
-var IDLE_POLL_TIME = 10;
+// time of the last user activity
+// performance.now() ignores changes to the system clock
+let lastActivity = performance.now();
+// true from the time isIdle first finds the user idle until the next reset
+// a module that finds the user idle stops its work until reset fires the idleResume hook
+// reset uses this flag and not only the time: when a hidden page becomes visible, the limit increases
+let idleSeen = false;
+// enter makes the user idle at once, until the next reset
+let idleForced = false;
 
-var idlePoll = function () {
-  var wasIdle = window.isIdle();
-  window.idleTime += IDLE_POLL_TIME;
+// seconds since the last user activity
+const idleSeconds = () => Math.floor((performance.now() - lastActivity) / 1000);
 
-  var hidden = document.hidden || document.webkitHidden || document.mozHidden || document.msHidden || false;
-  if (hidden) {
-    window._idleTimeLimit = window.REFRESH; // set a small time limit before entering idle mode
-  }
-  if (!wasIdle && window.isIdle()) {
-    log.debug('idlePoll: entering idle mode');
-  }
+// tells if the user is idle now, without side effects
+// a hidden page has a limit of REFRESH seconds or less
+const idleNow = () => {
+  if (idleForced) return true;
+  const limit = document.hidden ? Math.min(window.MAX_IDLE_TIME, window.REFRESH) : window.MAX_IDLE_TIME;
+  return performance.now() - lastActivity >= limit * 1000;
 };
 
-setInterval(idlePoll, IDLE_POLL_TIME * 1000);
-
 /**
- * Resets the idle timer. This function is called when the user becomes active after being idle.
+ * Resets the idle timer. IITC calls it on each user activity.
  *
- * @function idleReset
+ * @memberof IITC.idle
  */
-window.idleReset = function () {
+IITC.idle.reset = () => {
+  const wasIdle = idleSeen || idleNow();
+  // set the user active before the idleResume hook runs
+  // thus its handlers do not find the user idle, and a reset in them does not run them again
+  lastActivity = performance.now();
+  idleSeen = false;
+  idleForced = false;
+
   // update immediately when the user comes back
-  if (window.isIdle()) {
-    log.debug('idleReset: leaving idle mode');
-    window.idleTime = 0;
-    $.each(window._onResumeFunctions, function (ind, f) {
-      f();
-    });
+  if (wasIdle) {
+    log.debug('idle: leaving idle mode');
+    IITC.hooks.fire('idleResume');
   }
-  window.idleTime = 0;
-  window._idleTimeLimit = window.MAX_IDLE_TIME;
 };
 
 /**
  * Sets the idle state immediately, regardless of the actual idle time.
  *
- * @function idleSet
+ * @memberof IITC.idle
  */
-window.idleSet = function () {
-  var wasIdle = window.isIdle();
+IITC.idle.enter = () => {
+  const wasIdle = IITC.idle.isIdle();
 
-  window._idleTimeLimit = 0; // a zero time here will cause idle to start immediately
+  idleForced = true;
+  idleSeen = true;
 
-  if (!wasIdle && window.isIdle()) {
-    log.debug('idleSet: entering idle mode');
+  if (!wasIdle && IITC.idle.isIdle()) {
+    log.debug('idle: entering idle mode on request');
   }
 };
 
-// only reset idle on mouse move where the coordinates are actually different.
-// some browsers send the event when not moving!
-var _lastMouseX = -1,
-  _lastMouseY = -1;
-var idleMouseMove = function (e) {
-  var dX = _lastMouseX - e.clientX;
-  var dY = _lastMouseY - e.clientY;
-  var deltaSquared = dX * dX + dY * dY;
-  // only treat movements over 3 pixels as enough to reset us
-  if (deltaSquared > 3 * 3) {
-    _lastMouseX = e.clientX;
-    _lastMouseY = e.clientY;
-    window.idleReset();
+/**
+ * Checks if the user is currently idle.
+ *
+ * @memberof IITC.idle
+ * @returns {boolean} True if the user is idle, false otherwise.
+ */
+IITC.idle.isIdle = () => {
+  const idle = idleNow();
+  if (idle && !idleSeen) {
+    idleSeen = true;
+    log.debug(`idle: entering idle mode, no activity for ${idleSeconds()} s`);
+  }
+  return idle;
+};
+
+// window.idleTime gives the seconds since the last user activity
+// the Android app writes 0 to reset the timer
+Object.defineProperty(window, 'idleTime', {
+  get: idleSeconds,
+  set(value) {
+    if (value === 0) {
+      IITC.idle.reset();
+    } else {
+      lastActivity = performance.now() - value * 1000;
+    }
+  },
+  configurable: true,
+});
+
+// some browsers send mousemove when the mouse does not move
+// thus only a move of more than 3 pixels resets the idle timer
+let lastMouseX = -1;
+let lastMouseY = -1;
+const onMouseMove = (e) => {
+  const dX = lastMouseX - e.clientX;
+  const dY = lastMouseY - e.clientY;
+  if (dX * dX + dY * dY > 3 * 3) {
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    IITC.idle.reset();
   }
 };
 
 /**
  * Initializes the idle handling setup, attaching necessary event listeners.
  *
- * @function setupIdle
+ * @memberof IITC.idle
+ * @private
  */
-window.setupIdle = function () {
-  $('body').on('keypress', window.idleReset);
-  $('body').on('mousemove', idleMouseMove);
+IITC.idle._setup = () => {
+  document.body.addEventListener('keydown', () => IITC.idle.reset());
+  document.body.addEventListener('mousemove', onMouseMove);
 
-  // a hidden page goes idle within REFRESH seconds, so resume as soon as it is visible again
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) window.idleReset();
+  // leave idle mode as soon as the page is visible again
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) IITC.idle.reset();
   });
 };
 
-/**
- * Checks if the user is currently idle.
- *
- * @function isIdle
- * @returns {boolean} True if the user is idle, false otherwise.
- */
-window.isIdle = function () {
-  return window.idleTime >= window._idleTimeLimit;
-};
-
-window._onResumeFunctions = [];
-
-/**
- * Registers a function to be called when the user resumes from being idle.
- *
- * @function addResumeFunction
- * @param {Function} f The function to be executed on resume.
- */
-window.addResumeFunction = function (f) {
-  window._onResumeFunctions.push(f);
-};
+IITC.registerLegacyAliases(IITC.idle, {
+  idleReset: 'reset',
+  idleSet: 'enter',
+  setupIdle: '_setup',
+  isIdle: 'isIdle',
+});

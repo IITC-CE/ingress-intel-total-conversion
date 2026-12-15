@@ -44,6 +44,7 @@
  * - `requestFinished`: **Deprecated**. Recommended to use `mapDataRefreshEnd` instead.
  *                      Called after each map data request is finished. Argument is {success: boolean}.
  * - `iitcLoaded`: Called after IITC and all plugins have loaded.
+ * - `idleResume`: Called when the user is active again after idle mode (see `IITC.idle`)
  * - `portalDetailLoaded`: Called when a request to load full portal detail completes.
  *                         Parameters are guid, success, details.
  * - `paneChanged`: Called when the current pane has changed. On desktop, this changes the current chat pane;
