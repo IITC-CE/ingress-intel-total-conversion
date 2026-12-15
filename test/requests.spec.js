@@ -35,7 +35,7 @@ const apply = (descriptors) => {
 };
 
 const mocks = snapshot();
-await import('../core/code/send_request.js');
+await import('../core/code/requests.js');
 await import('../core/code/request_handling.js');
 const modules = snapshot();
 apply(mocks);
