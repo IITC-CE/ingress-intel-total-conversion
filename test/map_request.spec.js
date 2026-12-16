@@ -36,6 +36,21 @@ describe('IITC.map.Request', () => {
     expect(req.getStatus()).to.deep.equal({ short: 'loading', long: 'Tiles: 1 loaded', progress: 0.5 });
   });
 
+  it('keeps the request queue stopped while the map moves', () => {
+    const req = new IITC.map.Request();
+    const delayProcessRequestQueue = sinon.stub(req, 'delayProcessRequestQueue');
+    req.activeRequestCount = 2;
+
+    req.mapMoveStart();
+    req.handleResponse({ result: { map: {} } }, [], true);
+    expect(delayProcessRequestQueue.called).to.be.false;
+
+    // as the end of the move does
+    req.pauseRenderQueue(false);
+    req.handleResponse({ result: { map: {} } }, [], true);
+    expect(delayProcessRequestQueue.calledOnce).to.be.true;
+  });
+
   it('setStatus notifies the status bar', () => {
     const req = new IITC.map.Request();
     IITC.statusbar.map.update = sinon.spy(); // reset after the constructor's own setStatus call

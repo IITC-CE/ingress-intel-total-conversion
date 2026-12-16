@@ -685,7 +685,9 @@ IITC.map.Request.prototype.handleResponse = function (data, tiles, success) {
     delete this.requestedTiles[id];
   }
 
-  this.delayProcessRequestQueue(nextQueueDelay);
+  // a request can end while the map moves
+  // the refresh after the move starts the queue again, with the tiles of the new view
+  if (!this.renderQueuePaused) this.delayProcessRequestQueue(nextQueueDelay);
 };
 
 /**

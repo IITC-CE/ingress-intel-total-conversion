@@ -133,6 +133,7 @@ describe('IITC.chat refresh', () => {
   });
 
   it('starts the refresh, and refreshes soon after the map moves or the user is active again', () => {
+    const abortRequests = sinon.stub(IITC.comm, '_abortRequests');
     const hooksOn = sinon.stub(IITC.hooks, 'on');
     try {
       IITC.chat._setupRefresh();
@@ -146,6 +147,7 @@ describe('IITC.chat refresh', () => {
     expect(refresh.calledOnce).to.be.true;
 
     mapHandlers.movestart();
+    expect(abortRequests.calledOnce).to.be.true;
     clock.tick(DEFAULT_DELAY);
     expect(refresh.calledOnce).to.be.true;
 

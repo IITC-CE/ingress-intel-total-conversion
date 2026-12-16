@@ -72,9 +72,12 @@ IITC.requests.post = function (action, data, successCallback, errorCallback) {
       IITC.requests._showPrompt('loggedOut');
     }
     IITC.requests._remove(jqXHR);
-    IITC.requests._failedCount++;
 
-    IITC.requests._latestFailureTime = Date.now();
+    // an aborted request did not fail
+    if (textStatus !== 'abort') {
+      IITC.requests._failedCount++;
+      IITC.requests._latestFailureTime = Date.now();
+    }
 
     // pass through to the user error func, if one exists
     if (errorCallback) {

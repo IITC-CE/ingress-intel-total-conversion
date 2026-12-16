@@ -313,7 +313,7 @@ IITC.map.options = {
  * Important functionalities:
  * - Adds dummy divs to Leaflet control areas to accommodate IITC UI elements.
  * - Creates and adds base layers and overlays to the map.
- * - Configures event listeners for map movements, including aborting pending requests and refreshing map data.
+ * - Resets the idle timer when the map moves, and creates the map data requester.
  * - Manages cookies for map position and zoom level.
  * - Handles the 'iitcLoaded' hook to set the initial map view and evaluate URL parameters for portal selection.
  *
@@ -413,10 +413,6 @@ IITC.map.setup = function () {
   };
 
   window.map = map;
-
-  map.on('movestart', function () {
-    IITC.requests._abortAll();
-  });
 
   // set a 'moveend' handler for the map to clear idle state. e.g. after mobile 'my location' is used.
   // possibly some cases when resizing desktop browser too

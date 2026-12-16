@@ -188,6 +188,7 @@ describe('IITC.requests', () => {
   it('aborts every active request', () => {
     const errors = [1, 2, 3, 4].map(() => sinon.spy());
     const requests = errors.map((error) => IITC.requests.post('getPlexts', {}, () => {}, error));
+    IITC.requests._failedCount = 3;
 
     IITC.requests._abortAll();
 
@@ -197,6 +198,18 @@ describe('IITC.requests', () => {
     });
     expect(IITC.requests._active).to.be.empty;
     expect(IITC.requests._failedCount).to.equal(0);
+  });
+
+  it('does not count an aborted request as failed', () => {
+    const error = sinon.spy();
+    const request = IITC.requests.post('getPlexts', {}, () => {}, error);
+
+    request.abort();
+
+    expect(error.firstCall.args[1]).to.equal('abort');
+    expect(IITC.requests._active).to.be.empty;
+    expect(IITC.requests._failedCount).to.equal(0);
+    expect(IITC.requests._latestFailureTime).to.be.undefined;
   });
 
   it('keeps the active requests when _remove gets a request not in the list', () => {

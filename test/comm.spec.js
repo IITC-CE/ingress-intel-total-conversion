@@ -516,6 +516,8 @@ describe('IITC.comm.requestChannel', () => {
   });
 
   afterEach(() => {
+    // end the requests a spec leaves running, so they do not block the requests of the next specs
+    IITC.comm._abortRequests();
     document.body.innerHTML = '';
     sinon.restore();
   });
@@ -534,6 +536,23 @@ describe('IITC.comm.requestChannel', () => {
     expect(IITC.comm._channelsData.all.data).to.have.property('a');
     expect(runHooks.calledWith('publicChatDataAvailable')).to.be.true; // 'all' maps to the legacy hook name
     expect(runHooks.calledWith('commDataAvailable')).to.be.true;
+  });
+
+  it('aborts the running request of each channel, and lets the next request go', () => {
+    // a running request that calls the error callback when aborted
+    const postAjax = sinon.stub(window, 'postAjax').callsFake((action, d, success, error) => ({
+      abort: sinon.spy(() => error(null, 'abort')),
+    }));
+
+    IITC.comm.requestChannel('all', false);
+    IITC.comm.requestChannel('faction', false);
+    const [all, faction] = postAjax.returnValues;
+    IITC.comm._abortRequests();
+
+    expect(all.abort.calledOnce).to.be.true;
+    expect(faction.abort.calledOnce).to.be.true;
+    IITC.comm.requestChannel('all', false);
+    expect(postAjax.calledThrice).to.be.true;
   });
 
   it('skips the request and refreshes the status bar when idle', () => {

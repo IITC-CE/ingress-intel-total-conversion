@@ -100,7 +100,10 @@ const refresh = function () {
  * @private
  */
 IITC.chat._setupRefresh = function () {
-  window.map.on('movestart', () => IITC.chat._stopRefresh());
+  window.map.on('movestart', () => {
+    IITC.comm._abortRequests();
+    IITC.chat._stopRefresh();
+  });
   window.map.on('moveend', () => IITC.chat.scheduleRefresh(window.ON_MOVE_REFRESH * 1000));
 
   IITC.hooks.on('idleResume', () => {

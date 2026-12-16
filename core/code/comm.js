@@ -386,6 +386,8 @@ function _genPostData(channel, getOlderMsgs, ...args) {
 }
 
 const _requestRunning = {};
+// the latest request of each channel
+const _requests = {};
 
 /**
  * Requests chat messages.
@@ -402,7 +404,7 @@ function requestChannel(channel, getOlderMsgs, isRetry) {
   document.querySelector(`#chatcontrols a[data-channel='${channel}']`)?.classList.add('loading');
 
   const d = IITC.comm._genPostData(channel, getOlderMsgs);
-  window.postAjax(
+  _requests[channel] = window.postAjax(
     'getPlexts',
     d,
     (data) => {
@@ -417,6 +419,17 @@ function requestChannel(channel, getOlderMsgs, isRetry) {
           else IITC.comm.requestChannel(channel, getOlderMsgs, true);
         }
   );
+}
+
+/**
+ * Aborts the chat requests that run now
+ * The chat requests the messages of the map view, thus a request for an old view is of no use
+ *
+ * @memberof IITC.comm
+ * @private
+ */
+function _abortRequests() {
+  Object.values(_requests).forEach((request) => request?.abort());
 }
 
 /**
@@ -435,6 +448,7 @@ function _handleChannel(channel, data, olderMsgs, ascendingTimestampOrder) {
 
   if (!data || !data.result) {
     window.failedRequestCount++;
+    window.latestFailedRequestTime = Date.now();
     return log.warn(`${channel} comm error. Waiting for next auto-refresh.`);
   }
 
@@ -943,4 +957,6 @@ IITC.comm = {
   _genPostData,
   _updateOldNewHash,
   _writeDataToHash,
+  // the chat refresh calls it when the map moves
+  _abortRequests,
 };
