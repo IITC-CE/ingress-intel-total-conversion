@@ -9,8 +9,7 @@ import sinon from 'sinon';
 // by comm.js before comm_declarative_message_filter.spec attaches the filter to it
 // (a before hook would run after that spec's top-level import
 // and wipe IITC.comm.declarativeMessageFilter).
-// utils.js provides the real time formatters, portal_display.js the real makePermalink,
-// statusbar.js the real IITC.statusbar that requestChannel refreshes when idle.
+// utils.js provides the real time formatters, portal_display.js the real makePermalink.
 await import('../core/code/hooks.js');
 await import('../core/code/utils.js');
 // chat.js defines IITC.chat, which comm.js uses for channelState/keepScrollPosition
@@ -18,7 +17,6 @@ await import('../core/code/chat.js');
 await import('../core/code/comm.js');
 await import('../core/code/portal.js');
 await import('../core/code/portal_display.js');
-await import('../core/code/statusbar.js');
 
 // a request of IITC.requests.post that keeps its callbacks, so a test answers it
 const fakeRequest = () => {
@@ -599,13 +597,24 @@ describe('IITC.comm.requestChannel', () => {
     expect(post.calledThrice).to.be.true;
   });
 
-  it('skips the request and refreshes the status bar when idle', () => {
+  it('skips the request when idle', () => {
     sinon.stub(IITC.idle, 'isIdle').returns(true);
-    const update = sinon.stub(IITC.statusbar.map, 'update');
 
     IITC.comm.requestChannel('all', false);
 
-    expect(update.calledOnce).to.be.true;
     expect(post.called).to.be.false;
+  });
+
+  it('lets the next request go when IITC goes idle before a retry', () => {
+    const isIdle = sinon.stub(IITC.idle, 'isIdle').returns(false);
+
+    IITC.comm.requestChannel('all', false);
+    isIdle.returns(true);
+    post.firstCall.returnValue.onFailure({ reason: 'error' });
+    expect(post.calledOnce).to.be.true;
+
+    isIdle.returns(false);
+    IITC.comm.requestChannel('all', false);
+    expect(post.calledTwice).to.be.true;
   });
 });
