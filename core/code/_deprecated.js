@@ -380,3 +380,21 @@ window.addResumeFunction = (f) => {
     f();
   });
 };
+
+/**
+ * Displays a dialog prompt to the user when the IITC version is out of date
+ * Blocks all requests while the dialog is open
+ *
+ * @deprecated
+ * @function outOfDateUserPrompt
+ */
+window.outOfDateUserPrompt = () => IITC.requests._showPrompt('outOfDate');
+
+/**
+ * Displays a dialog prompt to the user when they appear to be logged out
+ * Blocks all requests while the dialog is open
+ *
+ * @deprecated
+ * @function userLoggedOutPrompt
+ */
+window.userLoggedOutPrompt = () => IITC.requests._showPrompt('loggedOut');

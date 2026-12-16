@@ -69,7 +69,7 @@ IITC.requests.post = function (action, data, successCallback, errorCallback) {
 
   var onError = function (jqXHR, textStatus, errorThrown) {
     if (textStatus === 'parsererror' && errorThrown instanceof SyntaxError) {
-      IITC.requests._userLoggedOutPrompt();
+      IITC.requests._showPrompt('loggedOut');
     }
     IITC.requests._remove(jqXHR);
     IITC.requests._failedCount++;
@@ -93,7 +93,7 @@ IITC.requests.post = function (action, data, successCallback, errorCallback) {
         errorCallback(jqXHR, textStatus, "data.error == 'out of date'");
       }
 
-      IITC.requests._outOfDateUserPrompt();
+      IITC.requests._showPrompt('outOfDate');
     } else {
       successCallback(data, textStatus, jqXHR);
     }
@@ -137,75 +137,54 @@ IITC.requests.post = function (action, data, successCallback, errorCallback) {
   return result;
 };
 
-/**
- * Displays a dialog prompt to the user when the IITC version is out of date.
- * Blocks all requests while the dialog is open.
- *
- * @memberof IITC.requests
- * @private
- */
-IITC.requests._outOfDateUserPrompt = function () {
-  // we block all requests while the dialog is open.
-  if (!IITC.requests._blocked) {
-    IITC.requests._blocked = true;
-
-    window.dialog({
-      title: 'Reload IITC',
-      html:
-        '<p>IITC is using an outdated version code. This will happen when Niantic updates the standard intel site.</p>' +
-        '<p>You need to reload the page to get the updated changes.</p>' +
-        '<p>If you have just reloaded the page, then an old version of the standard site script is cached somewhere.' +
-        'In this case, try clearing your cache, or waiting 15-30 minutes for the stale data to expire.</p>',
-      buttons: {
-        RELOAD: function () {
-          if (window.isApp && window.app.reloadIITC) {
-            window.app.reloadIITC();
-          } else {
-            window.location.reload();
-          }
-        },
-      },
-      close: function () {
-        IITC.requests._blocked = false;
-      },
-    });
-  }
+// the prompts that block all requests while they are open, by their reason
+const prompts = {
+  outOfDate: {
+    title: 'Reload IITC',
+    html:
+      '<p>IITC is using an outdated version code. This will happen when Niantic updates the standard intel site.</p>' +
+      '<p>You need to reload the page to get the updated changes.</p>' +
+      '<p>If you have just reloaded the page, then an old version of the standard site script is cached somewhere.' +
+      'In this case, try clearing your cache, or waiting 15-30 minutes for the stale data to expire.</p>',
+  },
+  loggedOut: {
+    title: 'Log into Intel',
+    html:
+      '<p>You appear to be logged out of Intel.</p>' +
+      '<p>You need to reload the page OR log in using' +
+      ' <a href="/" target="_blank">tab/window</a>.</p>' +
+      '<p>Dismiss this dialog if you have logged back in,' +
+      ' or you think this was a transient issue.</p>',
+  },
 };
 
 /**
- * Displays a dialog prompt to the user when they appear to be logged out.
- * Blocks all requests while the dialog is open.
+ * Displays a dialog that asks the user to reload the page. Blocks all requests while the dialog is open
  *
  * @memberof IITC.requests
  * @private
+ * @param {'outOfDate'|'loggedOut'} reason - The version IITC sends is out of date, or the user appears to be logged out
  */
-IITC.requests._userLoggedOutPrompt = function () {
-  // Block all requests while the dialog is open.
-  if (!IITC.requests._blocked) {
-    IITC.requests._blocked = true;
+IITC.requests._showPrompt = (reason) => {
+  // one prompt at a time
+  if (IITC.requests._blocked) return;
+  IITC.requests._blocked = true;
 
-    window.dialog({
-      title: 'Log into Intel',
-      html:
-        '<p>You appear to be logged out of Intel.</p>' +
-        '<p>You need to reload the page OR log in using' +
-        ' <a href="/" target="_blank">tab/window</a>.</p>' +
-        '<p>Dismiss this dialog if you have logged back in,' +
-        ' or you think this was a transient issue.</p>',
-      buttons: {
-        RELOAD: function () {
-          if (window.isApp && window.app.reloadIITC) {
-            window.app.reloadIITC();
-          } else {
-            window.location.reload();
-          }
-        },
+  window.dialog({
+    ...prompts[reason],
+    buttons: {
+      RELOAD: () => {
+        if (window.isApp && window.app.reloadIITC) {
+          window.app.reloadIITC();
+        } else {
+          window.location.reload();
+        }
       },
-      close: function () {
-        IITC.requests._blocked = false;
-      },
-    });
-  }
+    },
+    close: () => {
+      IITC.requests._blocked = false;
+    },
+  });
 };
 
 /**
@@ -253,8 +232,6 @@ IITC.requests._abortAll = function () {
 
 IITC.registerLegacyAliases(IITC.requests, {
   postAjax: 'post',
-  outOfDateUserPrompt: '_outOfDateUserPrompt',
-  userLoggedOutPrompt: '_userLoggedOutPrompt',
   activeRequests: '_active',
   failedRequestCount: '_failedCount',
   latestFailedRequestTime: '_latestFailureTime',

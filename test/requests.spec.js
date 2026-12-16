@@ -6,6 +6,7 @@ import sinon from 'sinon';
 /* eslint-disable no-unused-expressions */
 
 await import('../core/code/utils.js');
+await import('../core/code/_deprecated.js');
 
 // the modules replace window globals that other spec files mock
 // keep their values here and put them on window only while these specs run
@@ -337,8 +338,6 @@ describe('IITC.requests', () => {
       IITC.requests._blocked = true;
       const aliases = {
         postAjax: 'post',
-        outOfDateUserPrompt: '_outOfDateUserPrompt',
-        userLoggedOutPrompt: '_userLoggedOutPrompt',
         activeRequests: '_active',
         failedRequestCount: '_failedCount',
         latestFailedRequestTime: '_latestFailureTime',
@@ -356,6 +355,17 @@ describe('IITC.requests', () => {
       window.blockOutOfDateRequests = true;
 
       expect(IITC.requests._failedCount).to.equal(1);
+      expect(IITC.requests._blocked).to.be.true;
+    });
+
+    it('open the prompts through window.outOfDateUserPrompt and window.userLoggedOutPrompt', () => {
+      window.outOfDateUserPrompt();
+      dialog.firstCall.args[0].close();
+      window.userLoggedOutPrompt();
+
+      expect(dialog.calledTwice).to.be.true;
+      expect(dialog.firstCall.args[0].title).to.equal('Reload IITC');
+      expect(dialog.secondCall.args[0].title).to.equal('Log into Intel');
       expect(IITC.requests._blocked).to.be.true;
     });
 
