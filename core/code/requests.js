@@ -52,7 +52,7 @@ IITC.requests._blocked = false;
 IITC.requests.RequestError = class RequestError extends Error {
   /**
    * @param {string} reason - Why the request failed:
-   *   'error' (an HTTP or network error), 'timeout', 'abort', 'parsererror' (the response is not JSON),
+   *   'error' (an HTTP or network error), 'abort', 'parsererror' (the response is not JSON),
    *   'out of date' (the server does not accept the version of the Intel site) or 'blocked' (a prompt blocks all requests)
    * @param {Object} [response] - The status, statusText and responseText of the response
    * @param {*} [cause] - The error that made the request fail
@@ -77,9 +77,10 @@ IITC.requests.RequestError = class RequestError extends Error {
  * @param {Object} data - The data to send as JSON. The version of the Intel site is added to it
  * @param {Object} [options]
  * @param {AbortSignal} [options.signal] - Aborts the request
- * @returns {Promise<Object>} The response. Rejects with {@link IITC.requests.RequestError}
+ * @returns {Promise<Object>} The response. Rejects with {@link IITC.requests.RequestError},
+ *   or with the error that stops the request from being built
  */
-IITC.requests.post = function (action, data, { signal } = {}) {
+IITC.requests.post = async function (action, data, { signal } = {}) {
   if (IITC.requests._latestFailureTime && IITC.requests._latestFailureTime < Date.now() - 120 * 1000) {
     // no errors in the last two minutes - clear the error count
     IITC.requests._failedCount = 0;
@@ -97,60 +98,75 @@ IITC.requests.post = function (action, data, { signal } = {}) {
     });
   }
 
-  return new Promise((resolve, reject) => {
-    const jqXHR = $.ajax({
-      url: '/r/' + action,
-      type: 'POST',
-      data: JSON.stringify($.extend({}, data, { v: IITC.requests._stockParams.CURRENT_VERSION })),
-      dataType: 'json',
-      contentType: 'application/json; charset=utf-8',
-      beforeSend: (req) => {
-        req.setRequestHeader('X-CSRFToken', window.readCookie('csrftoken'));
-      },
-    });
+  // an error here rejects the promise, before the request is added to the active requests
+  const body = JSON.stringify($.extend({}, data, { v: IITC.requests._stockParams.CURRENT_VERSION }));
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'X-CSRFToken': window.readCookie('csrftoken'),
+  };
 
-    const abort = () => {
-      jqXHR.abort();
-    };
-    const end = () => {
-      IITC.requests._remove(jqXHR);
-      signal?.removeEventListener('abort', abort);
-    };
+  const controller = new AbortController();
+  // the entry in the active requests, so that IITC.requests._abortAll can abort the request
+  const request = { abort: () => controller.abort() };
+  const abort = () => {
+    controller.abort();
+  };
 
-    jqXHR.done((response) => {
-      end();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', abort);
+  IITC.requests._add(request);
 
-      // the server can answer with HTTP success and an error in the JSON
-      if (response && response.error === 'out of date') {
-        IITC.requests._failedCount++;
-        IITC.requests._showPrompt('outOfDate');
-        reject(new IITC.requests.RequestError('out of date', jqXHR));
-      } else {
-        resolve(response);
-      }
-    });
-
-    jqXHR.fail((xhr, textStatus, errorThrown) => {
-      end();
-
-      if (textStatus === 'parsererror' && errorThrown instanceof SyntaxError) {
-        IITC.requests._showPrompt('loggedOut');
-      }
+  return send(action, { method: 'POST', headers, body, signal: controller.signal })
+    .catch((error) => {
+      if (error.reason === 'parsererror') IITC.requests._showPrompt('loggedOut');
+      if (error.reason === 'out of date') IITC.requests._showPrompt('outOfDate');
 
       // an aborted request did not fail
-      if (textStatus !== 'abort') {
-        IITC.requests._failedCount++;
-        IITC.requests._latestFailureTime = Date.now();
-      }
+      if (error.reason !== 'abort') IITC.requests._failedCount++;
+      if (error.reason !== 'abort' && error.reason !== 'out of date') IITC.requests._latestFailureTime = Date.now();
 
-      reject(new IITC.requests.RequestError(textStatus, xhr, errorThrown));
+      throw error;
+    })
+    .finally(() => {
+      IITC.requests._remove(request);
+      signal?.removeEventListener('abort', abort);
     });
+};
 
-    IITC.requests._add(jqXHR);
+// sends a request, and rejects with a RequestError for each way the request can fail
+const send = async (action, options) => {
+  let response;
+  let responseText;
+  try {
+    response = await fetch('/r/' + action, options);
+    responseText = await response.text();
+  } catch (error) {
+    // the request was aborted, or the network failed
+    // no status then, even if the response started
+    throw new IITC.requests.RequestError(error.name === 'AbortError' ? 'abort' : 'error', {}, error);
+  }
 
-    if (signal?.aborted) abort();
-    else signal?.addEventListener('abort', abort);
-  });
+  const { status, statusText } = response;
+  if (!response.ok) {
+    throw new IITC.requests.RequestError('error', { status, statusText, responseText });
+  }
+
+  // no content: no data, and no error
+  if (status === 204) return undefined;
+
+  let json;
+  try {
+    json = JSON.parse(responseText);
+  } catch (error) {
+    throw new IITC.requests.RequestError('parsererror', { status, statusText, responseText }, error);
+  }
+
+  // the server can answer with HTTP success and an error in the JSON
+  if (json && json.error === 'out of date') {
+    throw new IITC.requests.RequestError('out of date', { status, statusText, responseText });
+  }
+
+  return json;
 };
 
 // the prompts that block all requests while they are open, by their reason
@@ -235,7 +251,7 @@ IITC.requests._remove = function (ajax) {
  * @private
  */
 IITC.requests._abortAll = function () {
-  // an aborted request removes itself from the list, thus iterate over a copy
+  // an entry can leave the list while it is aborted, thus iterate over a copy
   $.each(IITC.requests._active.slice(), function (ind, actReq) {
     if (actReq) actReq.abort();
   });

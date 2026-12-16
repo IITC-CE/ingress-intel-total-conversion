@@ -483,6 +483,7 @@ window.postAjax = (action, data, successCallback, errorCallback) => {
   IITC.requests.post(action, data, { signal: controller.signal }).then(
     (response) => {
       request.status = 200;
+      request.statusText = 'success';
       successCallback(response, 'success', request);
     },
     (error) => {
@@ -494,11 +495,22 @@ window.postAjax = (action, data, successCallback, errorCallback) => {
         return;
       }
 
+      let textStatus = error.reason;
+      let errorThrown = error.cause;
+      if (error.reason === 'out of date') {
+        textStatus = 'success';
+        errorThrown = "data.error == 'out of date'";
+      } else if (error.reason === 'error') {
+        errorThrown = error.statusText;
+      } else if (error.reason === 'abort') {
+        errorThrown = 'abort';
+      }
+
       request.status = error.status;
-      request.statusText = error.statusText;
+      // as jQuery, the text status stands in for a status text the response does not have
+      request.statusText = error.statusText || textStatus;
       request.responseText = error.responseText;
-      if (error.reason === 'out of date') errorCallback(request, 'success', "data.error == 'out of date'");
-      else errorCallback(request, error.reason, error.cause);
+      errorCallback(request, textStatus, errorThrown);
     }
   );
 
