@@ -6,10 +6,14 @@
 let lastRefreshTime = 0;
 // the timeout that starts the next refresh
 let refreshTimeout;
+// the pauses not resumed yet, one object for each pause
+const pauses = new Set();
 
 /**
- * Functions to call on each refresh. The chat adds its request on setup.
- * A plugin can replace the list with an empty one to pause the refresh, and put the list back later
+ * Functions to call on each refresh
+ * The chat adds its request on setup
+ * An old way to pause the refresh: replace the list with an empty one, and put the list back later
+ * Use {@link IITC.chat.pauseRefresh} instead
  *
  * @memberof IITC.chat
  * @type {Function[]}
@@ -49,6 +53,21 @@ IITC.chat.scheduleRefresh = function (delay) {
 };
 
 /**
+ * Pauses the refresh of the chat, for example while a plugin requests the chat itself
+ * The timer keeps running, but it calls no refresh function until each pause is resumed
+ *
+ * @memberof IITC.chat
+ * @returns {Function} A function that resumes this pause. Calls after the first one do nothing
+ */
+IITC.chat.pauseRefresh = () => {
+  const pause = {};
+  pauses.add(pause);
+  return () => {
+    pauses.delete(pause);
+  };
+};
+
+/**
  * Stops the refresh of the chat until the next call of {@link IITC.chat.scheduleRefresh}
  *
  * @memberof IITC.chat
@@ -63,6 +82,8 @@ const refresh = function () {
   IITC.chat.scheduleRefresh();
 
   if (IITC.idle.isIdle()) return;
+
+  if (pauses.size > 0) return;
 
   lastRefreshTime = new Date().getTime();
 

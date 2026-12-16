@@ -21,6 +21,8 @@ describe('IITC.chat refresh', () => {
   let clock;
   let refresh;
   let isIdle;
+  // the resume functions of the pauses a spec takes
+  let resumes;
   let mapHandlers;
   let originalMap;
   let originalStatusbar;
@@ -59,12 +61,15 @@ describe('IITC.chat refresh', () => {
     IITC.chat._refreshFunctions = [refresh];
     mapHandlers = {};
     isIdle = sinon.stub(IITC.idle, 'isIdle').returns(false);
+    resumes = [];
   });
 
   afterEach(() => {
+    resumes.forEach((resume) => resume());
     IITC.chat._stopRefresh();
     clock.restore();
     isIdle.restore();
+    sinon.restore();
   });
 
   it('refreshes after the default delay, and again after each refresh', () => {
@@ -107,6 +112,22 @@ describe('IITC.chat refresh', () => {
     expect(refresh.called).to.be.false;
 
     isIdle.returns(false);
+    clock.tick(DEFAULT_DELAY);
+    expect(refresh.calledOnce).to.be.true;
+  });
+
+  it('keeps the refresh paused until each pause is resumed', () => {
+    const resumeFirst = IITC.chat.pauseRefresh();
+    const resumeSecond = IITC.chat.pauseRefresh();
+    resumes.push(resumeFirst, resumeSecond);
+    resumeFirst();
+    // the second call of the same resume does not end the other pause
+    resumeFirst();
+    IITC.chat.scheduleRefresh(100);
+    clock.tick(100);
+    expect(refresh.called).to.be.false;
+
+    resumeSecond();
     clock.tick(DEFAULT_DELAY);
     expect(refresh.calledOnce).to.be.true;
   });

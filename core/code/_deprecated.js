@@ -449,7 +449,7 @@ window.requests = {
 /**
  * Schedules the next refresh of the chat, or stops the refresh when the delay is -1
  *
- * @deprecated use `IITC.chat.scheduleRefresh(delay)` instead
+ * @deprecated use `IITC.chat.scheduleRefresh(delay)` instead, and `IITC.chat.pauseRefresh()` to stop the refresh
  * @function startRefreshTimeout
  * @param {number} [override] - Delay in milliseconds for the next refresh
  */
