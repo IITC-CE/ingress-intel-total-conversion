@@ -6,12 +6,6 @@
  * @module request_handling
  */
 
-window.statusTotalMapTiles = 0;
-window.statusCachedMapTiles = 0;
-window.statusSuccessMapTiles = 0;
-window.statusStaleMapTiles = 0;
-window.statusErrorMapTiles = 0;
-
 /**
  * Manages and tracks active requests within the application.
  * @namespace window.requests

@@ -20,11 +20,6 @@ const globals = [
   'failedRequestCount',
   'latestFailedRequestTime',
   'blockOutOfDateRequests',
-  'statusTotalMapTiles',
-  'statusCachedMapTiles',
-  'statusSuccessMapTiles',
-  'statusStaleMapTiles',
-  'statusErrorMapTiles',
   'niantic_params',
 ];
 const snapshot = () => Object.fromEntries(globals.map((name) => [name, Object.getOwnPropertyDescriptor(window, name)]));
