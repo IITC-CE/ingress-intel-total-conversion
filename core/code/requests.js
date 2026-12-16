@@ -45,99 +45,112 @@ IITC.requests._latestFailureTime = undefined;
 IITC.requests._blocked = false;
 
 /**
- * Sends an AJAX POST request to the Ingress API.
+ * The error a request rejects with
  *
  * @memberof IITC.requests
- * @param {string} action - The last part of the URL, automatically appended to the Ingress API endpoint.
- * @param {Object} data - JSON data to post. The method is derived automatically from action but may be overridden.
- *                        Expects to be given a Hash. Strings are not supported.
- * @param {Function} successCallback - Function to call on success. See jQuery API docs for available arguments.
- * @param {Function} errorCallback - Function to call on error. Additionally, it is logged if the request failed.
- * @returns {jqXHR} The jQuery wrapped XMLHttpRequest object.
  */
-IITC.requests.post = function (action, data, successCallback, errorCallback) {
-  // state management functions... perhaps should be outside of this func?
+IITC.requests.RequestError = class RequestError extends Error {
+  /**
+   * @param {string} reason - Why the request failed:
+   *   'error' (an HTTP or network error), 'timeout', 'abort', 'parsererror' (the response is not JSON),
+   *   'out of date' (the server does not accept the version of the Intel site) or 'blocked' (a prompt blocks all requests)
+   * @param {Object} [response] - The status, statusText and responseText of the response
+   * @param {*} [cause] - The error that made the request fail
+   */
+  constructor(reason, response = {}, cause) {
+    super(`Request failed: ${reason}`);
+    this.name = 'RequestError';
+    this.reason = reason;
+    this.status = response.status ?? 0;
+    this.statusText = response.statusText ?? '';
+    this.responseText = response.responseText ?? '';
+    // set here, as Chrome before 93 ignores the cause option of Error
+    this.cause = cause;
+  }
+};
 
-  // var remove = function(data, textStatus, jqXHR) { window.requests.remove(jqXHR); };
-  // var errCnt = function(jqXHR) { window.failedRequestCount++; window.requests.remove(jqXHR); };
-
+/**
+ * Sends a request to the Intel API
+ *
+ * @memberof IITC.requests
+ * @param {string} action - The last part of the URL, after `/r/`
+ * @param {Object} data - The data to send as JSON. The version of the Intel site is added to it
+ * @param {Object} [options]
+ * @param {AbortSignal} [options.signal] - Aborts the request
+ * @returns {Promise<Object>} The response. Rejects with {@link IITC.requests.RequestError}
+ */
+IITC.requests.post = function (action, data, { signal } = {}) {
   if (IITC.requests._latestFailureTime && IITC.requests._latestFailureTime < Date.now() - 120 * 1000) {
     // no errors in the last two minutes - clear the error count
     IITC.requests._failedCount = 0;
     IITC.requests._latestFailureTime = undefined;
   }
 
-  var onError = function (jqXHR, textStatus, errorThrown) {
-    if (textStatus === 'parsererror' && errorThrown instanceof SyntaxError) {
-      IITC.requests._showPrompt('loggedOut');
-    }
-    IITC.requests._remove(jqXHR);
-
-    // an aborted request did not fail
-    if (textStatus !== 'abort') {
-      IITC.requests._failedCount++;
-      IITC.requests._latestFailureTime = Date.now();
-    }
-
-    // pass through to the user error func, if one exists
-    if (errorCallback) {
-      errorCallback(jqXHR, textStatus, errorThrown);
-    }
-  };
-
-  var onSuccess = function (data, textStatus, jqXHR) {
-    IITC.requests._remove(jqXHR);
-
-    // the Niantic server can return a HTTP success, but the JSON response contains an error. handle that sensibly
-    if (data && data.error && data.error === 'out of date') {
-      IITC.requests._failedCount++;
-      // let's call the error callback in thos case...
-      if (errorCallback) {
-        errorCallback(jqXHR, textStatus, "data.error == 'out of date'");
-      }
-
-      IITC.requests._showPrompt('outOfDate');
-    } else {
-      successCallback(data, textStatus, jqXHR);
-    }
-  };
-
-  // we set this flag when we want to block all requests due to having an out of date CURRENT_VERSION
+  // a prompt blocks all requests while it is open
   if (IITC.requests._blocked) {
     IITC.requests._failedCount++;
     IITC.requests._latestFailureTime = Date.now();
 
-    // call the error callback, if one exists
-    if (errorCallback) {
-      // NOTE: error called on a setTimeout - as it won't be expected to be synchronous
-      // ensures no recursion issues if the error handler immediately resends the request
-      setTimeout(function () {
-        errorCallback(null, undefined, 'window.blockOutOfDateRequests is set');
-      }, 10);
-    }
-    return;
+    // reject later: a handler that sends the request again at once does not loop
+    return new Promise((resolve, reject) => {
+      setTimeout(() => reject(new IITC.requests.RequestError('blocked')), 10);
+    });
   }
 
-  var versionStr = IITC.requests._stockParams.CURRENT_VERSION;
-  var post_data = JSON.stringify($.extend({}, data, { v: versionStr }));
+  return new Promise((resolve, reject) => {
+    const jqXHR = $.ajax({
+      url: '/r/' + action,
+      type: 'POST',
+      data: JSON.stringify($.extend({}, data, { v: IITC.requests._stockParams.CURRENT_VERSION })),
+      dataType: 'json',
+      contentType: 'application/json; charset=utf-8',
+      beforeSend: (req) => {
+        req.setRequestHeader('X-CSRFToken', window.readCookie('csrftoken'));
+      },
+    });
 
-  var result = $.ajax({
-    url: '/r/' + action,
-    type: 'POST',
-    data: post_data,
-    context: data,
-    dataType: 'json',
-    success: [onSuccess],
-    error: [onError],
-    contentType: 'application/json; charset=utf-8',
-    beforeSend: function (req) {
-      req.setRequestHeader('X-CSRFToken', window.readCookie('csrftoken'));
-    },
+    const abort = () => {
+      jqXHR.abort();
+    };
+    const end = () => {
+      IITC.requests._remove(jqXHR);
+      signal?.removeEventListener('abort', abort);
+    };
+
+    jqXHR.done((response) => {
+      end();
+
+      // the server can answer with HTTP success and an error in the JSON
+      if (response && response.error === 'out of date') {
+        IITC.requests._failedCount++;
+        IITC.requests._showPrompt('outOfDate');
+        reject(new IITC.requests.RequestError('out of date', jqXHR));
+      } else {
+        resolve(response);
+      }
+    });
+
+    jqXHR.fail((xhr, textStatus, errorThrown) => {
+      end();
+
+      if (textStatus === 'parsererror' && errorThrown instanceof SyntaxError) {
+        IITC.requests._showPrompt('loggedOut');
+      }
+
+      // an aborted request did not fail
+      if (textStatus !== 'abort') {
+        IITC.requests._failedCount++;
+        IITC.requests._latestFailureTime = Date.now();
+      }
+
+      reject(new IITC.requests.RequestError(textStatus, xhr, errorThrown));
+    });
+
+    IITC.requests._add(jqXHR);
+
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort);
   });
-
-  IITC.requests._add(result);
-
-  return result;
 };
 
 // the prompts that block all requests while they are open, by their reason
@@ -234,7 +247,6 @@ IITC.requests._abortAll = function () {
 };
 
 IITC.registerLegacyAliases(IITC.requests, {
-  postAjax: 'post',
   activeRequests: '_active',
   failedRequestCount: '_failedCount',
   latestFailedRequestTime: '_latestFailureTime',

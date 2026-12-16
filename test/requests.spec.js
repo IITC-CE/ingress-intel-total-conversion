@@ -2,7 +2,7 @@ import { describe, it, before, after, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
-/* global IITC */
+/* global IITC, setImmediate, process */
 /* eslint-disable no-unused-expressions */
 
 await import('../core/code/utils.js');
@@ -11,7 +11,6 @@ await import('../core/code/_deprecated.js');
 // the modules replace window globals that other spec files mock
 // keep their values here and put them on window only while these specs run
 const globals = [
-  'postAjax',
   'outOfDateUserPrompt',
   'userLoggedOutPrompt',
   'activeRequests',
@@ -35,6 +34,19 @@ const modules = snapshot();
 apply(mocks);
 
 const VERSION = '0123456789abcdef0123456789abcdef01234567';
+
+// runs the promise callbacks that are due, as setImmediate is not a fake timer
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+// sends a request, and keeps how it ends: { value } or { error }
+const post = (action, data, options) => {
+  const result = {};
+  result.promise = IITC.requests.post(action, data, options).then(
+    (value) => (result.value = value),
+    (error) => (result.error = error)
+  );
+  return result;
+};
 
 // a stand-in for the browser XMLHttpRequest, so that each spec answers the requests jQuery sends
 const sent = [];
@@ -115,7 +127,7 @@ describe('IITC.requests', () => {
 
   it('posts the data and the version as JSON to /r/<action>', () => {
     const data = { guid: 'guid1' };
-    IITC.requests.post('getPortalDetails', data, () => {});
+    post('getPortalDetails', data);
 
     expect(sent).to.have.lengthOf(1);
     const request = sent[0];
@@ -127,89 +139,107 @@ describe('IITC.requests', () => {
     expect(data).to.deep.equal({ guid: 'guid1' });
   });
 
-  it('passes the parsed response to the success callback', () => {
-    const success = sinon.spy();
-    const error = sinon.spy();
-    const jqXHR = IITC.requests.post('getPortalDetails', { guid: 'guid1' }, success, error);
+  it('resolves with the parsed response', async () => {
+    const result = post('getPortalDetails', { guid: 'guid1' });
 
     sent[0].respond(200, '{"result":[1,2]}');
+    await result.promise;
 
-    expect(success.calledOnce).to.be.true;
-    expect(success.firstCall.args).to.deep.equal([{ result: [1, 2] }, 'success', jqXHR]);
-    expect(error.called).to.be.false;
+    expect(result.value).to.deep.equal({ result: [1, 2] });
     expect(IITC.requests._failedCount).to.equal(0);
   });
 
   it('keeps a request in the active requests until it ends', () => {
-    const noop = () => {};
-    const first = IITC.requests.post('getPortalDetails', {}, noop, noop);
-    const second = IITC.requests.post('getPortalDetails', {}, noop, noop);
+    post('getPortalDetails', {});
+    post('getPortalDetails', {});
 
-    expect(IITC.requests._active).to.deep.equal([first, second]);
+    expect(IITC.requests._active).to.have.lengthOf(2);
     expect(statusbar.update.calledTwice).to.be.true;
 
     sent[0].respond(200, '{}');
-    expect(IITC.requests._active).to.deep.equal([second]);
+    expect(IITC.requests._active).to.have.lengthOf(1);
 
     sent[1].respond(500, '', 'Internal Server Error');
     expect(IITC.requests._active).to.be.empty;
     expect(statusbar.update.callCount).to.equal(4);
   });
 
-  it('counts a failed request and passes the error to the error callback', () => {
-    const success = sinon.spy();
-    const error = sinon.spy();
-    const jqXHR = IITC.requests.post('getPortalDetails', {}, success, error);
+  it('counts a failed request and rejects with the response', async () => {
+    const result = post('getPortalDetails', {});
 
-    sent[0].respond(500, '', 'Internal Server Error');
+    sent[0].respond(500, 'oops', 'Internal Server Error');
+    await result.promise;
 
-    expect(success.called).to.be.false;
-    expect(error.calledOnce).to.be.true;
-    expect(error.firstCall.args).to.deep.equal([jqXHR, 'error', 'Internal Server Error']);
-    expect(jqXHR.status).to.equal(500);
+    expect(result.error).to.be.an.instanceof(IITC.requests.RequestError);
+    expect(result.error.reason).to.equal('error');
+    expect(result.error.status).to.equal(500);
+    expect(result.error.statusText).to.equal('Internal Server Error');
+    expect(result.error.responseText).to.equal('oops');
     expect(IITC.requests._failedCount).to.equal(1);
     expect(IITC.requests._latestFailureTime).to.equal(Date.now());
   });
 
   it('clears the failure count with the next request, two minutes after the last failure', () => {
-    IITC.requests.post('getPortalDetails', {}, () => {});
+    post('getPortalDetails', {});
     sent[0].respond(500, '', 'Internal Server Error');
 
     clock.tick(120 * 1000);
-    IITC.requests.post('getPortalDetails', {}, () => {});
+    post('getPortalDetails', {});
     expect(IITC.requests._failedCount).to.equal(1);
 
     clock.tick(1);
-    IITC.requests.post('getPortalDetails', {}, () => {});
+    post('getPortalDetails', {});
     expect(IITC.requests._failedCount).to.equal(0);
     expect(IITC.requests._latestFailureTime).to.be.undefined;
   });
 
-  it('aborts every active request', () => {
-    const errors = [1, 2, 3, 4].map(() => sinon.spy());
-    const requests = errors.map((error) => IITC.requests.post('getPlexts', {}, () => {}, error));
+  it('aborts every active request', async () => {
+    const results = [1, 2, 3, 4].map(() => post('getPlexts', {}));
     IITC.requests._failedCount = 3;
 
     IITC.requests._abortAll();
+    await flush();
 
-    errors.forEach((error, i) => {
-      expect(error.calledOnce).to.be.true;
-      expect(error.firstCall.args).to.deep.equal([requests[i], 'abort', 'abort']);
-    });
+    results.forEach((result) => expect(result.error.reason).to.equal('abort'));
     expect(IITC.requests._active).to.be.empty;
     expect(IITC.requests._failedCount).to.equal(0);
   });
 
-  it('does not count an aborted request as failed', () => {
-    const error = sinon.spy();
-    const request = IITC.requests.post('getPlexts', {}, () => {}, error);
+  it('aborts a request when its signal aborts, and does not count it as failed', async () => {
+    const controller = new AbortController();
+    const result = post('getPlexts', {}, { signal: controller.signal });
+    const other = post('getPlexts', {});
 
-    request.abort();
+    controller.abort();
+    await result.promise;
+    // jQuery settles its own promise of the request on a timer
+    clock.tick(1);
+    await flush();
 
-    expect(error.firstCall.args[1]).to.equal('abort');
-    expect(IITC.requests._active).to.be.empty;
+    expect(result.error.reason).to.equal('abort');
+    expect(other.error).to.be.undefined;
+    expect(IITC.requests._active).to.have.lengthOf(1);
     expect(IITC.requests._failedCount).to.equal(0);
     expect(IITC.requests._latestFailureTime).to.be.undefined;
+  });
+
+  it('aborts a request at once when its signal is aborted already', async () => {
+    const result = post('getPlexts', {}, { signal: AbortSignal.abort() });
+    await result.promise;
+
+    expect(result.error.reason).to.equal('abort');
+    expect(IITC.requests._active).to.be.empty;
+  });
+
+  it('stops listening to the signal when the request ends', async () => {
+    const controller = new AbortController();
+    const removeEventListener = sinon.spy(controller.signal, 'removeEventListener');
+    const result = post('getPlexts', {}, { signal: controller.signal });
+
+    IITC.requests._abortAll();
+    await result.promise.catch(() => {});
+
+    expect(removeEventListener.calledWith('abort')).to.be.true;
   });
 
   it('keeps the active requests when _remove gets a request not in the list', () => {
@@ -223,59 +253,52 @@ describe('IITC.requests', () => {
     expect(IITC.requests._active).to.deep.equal([first, second]);
   });
 
-  it('reports an out of date response as an error and blocks the requests', () => {
-    const success = sinon.spy();
-    const error = sinon.spy();
-    const jqXHR = IITC.requests.post('getPortalDetails', {}, success, error);
+  it('rejects an out of date response and blocks the requests', async () => {
+    const result = post('getPortalDetails', {});
 
     sent[0].respond(200, '{"error":"out of date"}');
+    await result.promise;
 
-    expect(success.called).to.be.false;
-    expect(error.calledOnce).to.be.true;
-    expect(error.firstCall.args).to.deep.equal([jqXHR, 'success', "data.error == 'out of date'"]);
+    expect(result.error.reason).to.equal('out of date');
     expect(IITC.requests._failedCount).to.equal(1);
     expect(dialog.calledOnce).to.be.true;
     expect(dialog.firstCall.args[0].title).to.equal('Reload IITC');
     expect(IITC.requests._blocked).to.be.true;
   });
 
-  it('asks to log in when the response is not JSON, and blocks the requests', () => {
-    const error = sinon.spy();
-    const jqXHR = IITC.requests.post('getPortalDetails', {}, () => {}, error);
+  it('asks to log in when the response is not JSON, and blocks the requests', async () => {
+    const result = post('getPortalDetails', {});
 
     sent[0].respond(200, '<!DOCTYPE html><title>Sign in</title>');
+    await result.promise;
 
-    expect(error.calledOnce).to.be.true;
-    const [xhr, textStatus, errorThrown] = error.firstCall.args;
-    expect(xhr).to.equal(jqXHR);
-    expect(textStatus).to.equal('parsererror');
-    expect(errorThrown).to.be.an.instanceof(SyntaxError);
+    expect(result.error.reason).to.equal('parsererror');
+    expect(result.error.cause).to.be.an.instanceof(SyntaxError);
     expect(IITC.requests._failedCount).to.equal(1);
     expect(dialog.calledOnce).to.be.true;
     expect(dialog.firstCall.args[0].title).to.equal('Log into Intel');
     expect(IITC.requests._blocked).to.be.true;
   });
 
-  it('sends nothing while the requests are blocked, and calls the error callback later', () => {
+  it('sends nothing while the requests are blocked, and rejects later', async () => {
     IITC.requests._blocked = true;
-    const error = sinon.spy();
 
-    const result = IITC.requests.post('getPortalDetails', {}, () => {}, error);
+    const result = post('getPortalDetails', {});
+    await flush();
 
-    expect(result).to.be.undefined;
     expect(sent).to.be.empty;
-    expect(error.called).to.be.false;
+    expect(result.error).to.be.undefined;
     expect(IITC.requests._failedCount).to.equal(1);
     expect(IITC.requests._latestFailureTime).to.equal(Date.now());
 
     clock.tick(10);
-    expect(error.calledOnce).to.be.true;
-    expect(error.firstCall.args).to.deep.equal([null, undefined, 'window.blockOutOfDateRequests is set']);
+    await result.promise;
+    expect(result.error.reason).to.equal('blocked');
   });
 
   it('opens one prompt while the requests are blocked, and unblocks them when it closes', () => {
-    IITC.requests.post('getPortalDetails', {}, () => {});
-    IITC.requests.post('getPortalDetails', {}, () => {});
+    post('getPortalDetails', {});
+    post('getPortalDetails', {});
 
     sent[0].respond(200, '{"error":"out of date"}');
     sent[1].respond(200, '{"error":"out of date"}');
@@ -284,18 +307,8 @@ describe('IITC.requests', () => {
     dialog.firstCall.args[0].close();
     expect(IITC.requests._blocked).to.be.false;
 
-    IITC.requests.post('getPortalDetails', {}, () => {});
+    post('getPortalDetails', {});
     expect(sent).to.have.lengthOf(3);
-  });
-
-  it('runs without an error callback', () => {
-    IITC.requests.post('getPortalDetails', {}, () => {});
-    expect(() => sent[0].respond(500, '', 'Internal Server Error')).to.not.throw();
-
-    IITC.requests._blocked = true;
-    IITC.requests.post('getPortalDetails', {}, () => {});
-    expect(() => clock.tick(10)).to.not.throw();
-    expect(IITC.requests._failedCount).to.equal(2);
   });
 
   describe('stock parameters', () => {
@@ -322,7 +335,7 @@ describe('IITC.requests', () => {
       IITC.requests._stockParams = undefined;
 
       IITC.requests._setup();
-      IITC.requests.post('getPortalDetails', {}, () => {});
+      post('getPortalDetails', {});
 
       expect(IITC.requests._stockParams).to.deep.equal({ CURRENT_VERSION: VERSION, ZOOM_TO_LEVEL, TILES_PER_EDGE });
       expect(JSON.parse(sent[0].body).v).to.equal(VERSION);
@@ -342,7 +355,6 @@ describe('IITC.requests', () => {
       IITC.requests._latestFailureTime = 999000;
       IITC.requests._blocked = true;
       const aliases = {
-        postAjax: 'post',
         activeRequests: '_active',
         failedRequestCount: '_failedCount',
         latestFailedRequestTime: '_latestFailureTime',
@@ -388,6 +400,95 @@ describe('IITC.requests', () => {
       window.requests.abort();
       expect(abort.calledOnce).to.be.true;
       expect(IITC.requests._active).to.be.empty;
+    });
+  });
+
+  // the callbacks get the arguments of a jQuery AJAX request, as plugins read them
+  describe('window.postAjax', () => {
+    it('passes the response to the success callback', async () => {
+      const success = sinon.spy();
+      const error = sinon.spy();
+      const request = window.postAjax('getPortalDetails', { guid: 'guid1' }, success, error);
+
+      sent[0].respond(200, '{"result":[1,2]}');
+      await flush();
+
+      expect(success.calledOnce).to.be.true;
+      expect(success.firstCall.args).to.deep.equal([{ result: [1, 2] }, 'success', request]);
+      expect(error.called).to.be.false;
+    });
+
+    it('passes the request, the text status and the error to the error callback', async () => {
+      const error = sinon.spy();
+      const request = window.postAjax('getPortalDetails', {}, () => {}, error);
+
+      sent[0].respond(500, 'oops', 'Internal Server Error');
+      await flush();
+
+      expect(error.firstCall.args).to.deep.equal([request, 'error', 'Internal Server Error']);
+      expect(request.status).to.equal(500);
+      expect(request.statusText).to.equal('Internal Server Error');
+      expect(request.responseText).to.equal('oops');
+    });
+
+    it('aborts the request it returns', async () => {
+      const error = sinon.spy();
+      const request = window.postAjax('getPlexts', {}, () => {}, error);
+
+      request.abort();
+      await flush();
+
+      expect(error.firstCall.args).to.deep.equal([request, 'abort', 'abort']);
+      expect(IITC.requests._active).to.be.empty;
+    });
+
+    it('passes an out of date response and a response that is not JSON to the error callback', async () => {
+      const error = sinon.spy();
+      const outOfDate = window.postAjax('getPortalDetails', {}, () => {}, error);
+      const notJson = window.postAjax('getPortalDetails', {}, () => {}, error);
+
+      sent[0].respond(200, '{"error":"out of date"}');
+      sent[1].respond(200, '<!DOCTYPE html><title>Sign in</title>');
+      await flush();
+
+      expect(error.firstCall.args).to.deep.equal([outOfDate, 'success', "data.error == 'out of date'"]);
+      const [request, textStatus, errorThrown] = error.secondCall.args;
+      expect(request).to.equal(notJson);
+      expect(textStatus).to.equal('parsererror');
+      expect(errorThrown).to.be.an.instanceof(SyntaxError);
+    });
+
+    it('returns nothing while the requests are blocked, and calls the error callback later', async () => {
+      IITC.requests._blocked = true;
+      const error = sinon.spy();
+
+      const request = window.postAjax('getPortalDetails', {}, () => {}, error);
+      await flush();
+
+      expect(request).to.be.undefined;
+      expect(error.called).to.be.false;
+
+      clock.tick(10);
+      await flush();
+      expect(error.firstCall.args).to.deep.equal([null, undefined, 'window.blockOutOfDateRequests is set']);
+    });
+
+    it('runs without an error callback', async () => {
+      const unhandled = sinon.spy();
+      process.on('unhandledRejection', unhandled);
+      try {
+        window.postAjax('getPortalDetails', {}, () => {});
+        sent[0].respond(500, '', 'Internal Server Error');
+
+        IITC.requests._blocked = true;
+        window.postAjax('getPortalDetails', {}, () => {});
+        clock.tick(10);
+        await flush();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+
+      expect(unhandled.called).to.be.false;
     });
   });
 });

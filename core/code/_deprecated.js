@@ -457,3 +457,50 @@ window.startRefreshTimeout = (override) => {
   if (override === -1) IITC.chat._stopRefresh();
   else IITC.chat.scheduleRefresh(override);
 };
+
+/**
+ * Sends a request to the Intel API, and calls the callbacks with the arguments of a jQuery AJAX request
+ *
+ * @deprecated use `IITC.requests.post(action, data)` instead, it returns a Promise
+ * @function postAjax
+ * @param {string} action - The last part of the URL, after `/r/`
+ * @param {Object} data - The data to send as JSON
+ * @param {Function} successCallback - Called with the response, `'success'` and the request
+ * @param {Function} [errorCallback] - Called with the request, the text status and the error
+ * @returns {Object|undefined} The request, with `abort()`. Undefined when a prompt blocks all requests
+ */
+window.postAjax = (action, data, successCallback, errorCallback) => {
+  const controller = new AbortController();
+  // stands in for the jqXHR the callbacks got
+  const request = {
+    status: 0,
+    statusText: '',
+    responseText: '',
+    abort: () => controller.abort(),
+  };
+  const blocked = IITC.requests._blocked;
+
+  IITC.requests.post(action, data, { signal: controller.signal }).then(
+    (response) => {
+      request.status = 200;
+      successCallback(response, 'success', request);
+    },
+    (error) => {
+      if (!(error instanceof IITC.requests.RequestError)) throw error;
+      if (!errorCallback) return;
+
+      if (error.reason === 'blocked') {
+        errorCallback(null, undefined, 'window.blockOutOfDateRequests is set');
+        return;
+      }
+
+      request.status = error.status;
+      request.statusText = error.statusText;
+      request.responseText = error.responseText;
+      if (error.reason === 'out of date') errorCallback(request, 'success', "data.error == 'out of date'");
+      else errorCallback(request, error.reason, error.cause);
+    }
+  );
+
+  return blocked ? undefined : request;
+};
