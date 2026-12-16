@@ -115,7 +115,7 @@ IITC.requests.post = function (action, data, successCallback, errorCallback) {
     return;
   }
 
-  var versionStr = window.niantic_params.CURRENT_VERSION;
+  var versionStr = IITC.requests._stockParams.CURRENT_VERSION;
   var post_data = JSON.stringify($.extend({}, data, { v: versionStr }));
 
   var result = $.ajax({

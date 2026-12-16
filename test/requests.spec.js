@@ -36,6 +36,7 @@ const apply = (descriptors) => {
 
 const mocks = snapshot();
 await import('../core/code/requests.js');
+await import('../core/code/requests_params.js');
 await import('../core/code/chat_refresh.js');
 const modules = snapshot();
 apply(mocks);
@@ -101,7 +102,7 @@ describe('IITC.requests', () => {
   beforeEach(() => {
     clock = sinon.useFakeTimers({ now: 1000000, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     sent.length = 0;
-    window.niantic_params = { CURRENT_VERSION: VERSION };
+    IITC.requests._stockParams = { CURRENT_VERSION: VERSION };
     IITC.requests._active = [];
     IITC.requests._failedCount = 0;
     IITC.requests._latestFailureTime = undefined;
@@ -291,6 +292,43 @@ describe('IITC.requests', () => {
     expect(IITC.requests._failedCount).to.equal(2);
   });
 
+  describe('stock parameters', () => {
+    const ZOOM_TO_LEVEL = [8, 8, 8, 8, 7, 7, 7, 6, 6, 5, 4, 4, 3, 2, 2, 1, 1];
+    const TILES_PER_EDGE = [1, 1, 1, 40, 40, 80, 80, 320, 1000, 2000, 2000, 4000, 8000, 16000, 16000, 32000];
+
+    // minified names of the stock script, as _extractParams looks for them on window
+    const stockNames = ['Qb', 'Za', 'Zb'];
+
+    const addStockScript = () => {
+      // a prototype method of the stock script that sends the version
+      window.Qb = function () {};
+      window.Qb.prototype.Xc = new Function('a', `var b = {"X-CSRFToken": c};a.v="${VERSION}";`);
+      window.Za = ZOOM_TO_LEVEL;
+      window.Zb = TILES_PER_EDGE;
+    };
+
+    afterEach(() => {
+      for (const name of stockNames) delete window[name];
+    });
+
+    it('keeps the parameters found and sends the version found', () => {
+      addStockScript();
+      IITC.requests._stockParams = undefined;
+
+      IITC.requests._setup();
+      IITC.requests.post('getPortalDetails', {}, () => {});
+
+      expect(IITC.requests._stockParams).to.deep.equal({ CURRENT_VERSION: VERSION, ZOOM_TO_LEVEL, TILES_PER_EDGE });
+      expect(JSON.parse(sent[0].body).v).to.equal(VERSION);
+    });
+
+    it('shows a dialog and throws when the stock script has no version', () => {
+      expect(() => IITC.requests._setup()).to.throw('CURRENT_VERSION');
+      expect(dialog.calledOnce).to.be.true;
+      expect(dialog.firstCall.args[0].title).to.equal('IITC Broken');
+    });
+  });
+
   describe('window globals', () => {
     it('are aliases of IITC.requests', () => {
       // values other than the initial ones, so that a missing alias fails
@@ -305,6 +343,7 @@ describe('IITC.requests', () => {
         failedRequestCount: '_failedCount',
         latestFailedRequestTime: '_latestFailureTime',
         blockOutOfDateRequests: '_blocked',
+        niantic_params: '_stockParams',
       };
       for (const [oldName, newName] of Object.entries(aliases)) {
         expect(window[oldName], oldName).to.equal(IITC.requests[newName]);

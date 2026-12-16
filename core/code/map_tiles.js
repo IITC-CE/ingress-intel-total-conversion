@@ -47,15 +47,16 @@ IITC.map.tiles.setupParams = function () {
   // not in stock to detect - we'll have to assume the above values...
   IITC.map.tiles.params.ZOOM_TO_LINK_LENGTH = DEFAULT_ZOOM_TO_LINK_LENGTH;
 
-  if (window.niantic_params.ZOOM_TO_LEVEL && window.niantic_params.TILES_PER_EDGE) {
-    IITC.map.tiles.params.ZOOM_TO_LEVEL = window.niantic_params.ZOOM_TO_LEVEL;
-    IITC.map.tiles.params.TILES_PER_EDGE = window.niantic_params.TILES_PER_EDGE;
+  const stockParams = IITC.requests._stockParams;
+  if (stockParams.ZOOM_TO_LEVEL && stockParams.TILES_PER_EDGE) {
+    IITC.map.tiles.params.ZOOM_TO_LEVEL = stockParams.ZOOM_TO_LEVEL;
+    IITC.map.tiles.params.TILES_PER_EDGE = stockParams.TILES_PER_EDGE;
 
     // lazy numerical array comparison
-    if (JSON.stringify(window.niantic_params.ZOOM_TO_LEVEL) !== JSON.stringify(DEFAULT_ZOOM_TO_LEVEL)) {
+    if (JSON.stringify(stockParams.ZOOM_TO_LEVEL) !== JSON.stringify(DEFAULT_ZOOM_TO_LEVEL)) {
       log.warn('Tile parameter ZOOM_TO_LEVEL have changed in stock intel. Detected correct values, but code should be updated');
     }
-    if (JSON.stringify(window.niantic_params.TILES_PER_EDGE) !== JSON.stringify(DEFAULT_ZOOM_TO_TILES_PER_EDGE)) {
+    if (JSON.stringify(stockParams.TILES_PER_EDGE) !== JSON.stringify(DEFAULT_ZOOM_TO_TILES_PER_EDGE)) {
       log.warn('Tile parameter TILES_PER_EDGE have changed in stock intel. Detected correct values, but code should be updated');
     }
   } else {

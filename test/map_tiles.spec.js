@@ -1,4 +1,4 @@
-import { describe, it, before, beforeEach } from 'mocha';
+import { describe, it, before, after, beforeEach } from 'mocha';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
@@ -91,21 +91,34 @@ describe('IITC.map.tiles zoom parameters', () => {
 });
 
 describe('IITC.map.tiles.setupParams', () => {
-  it('populates params from niantic_params and trims ZOOM_TO_LEVEL to 15 entries', () => {
-    globalThis.window.niantic_params = {
-      ZOOM_TO_LEVEL: [8, 8, 8, 8, 7, 7, 7, 6, 6, 5, 4, 4, 3, 2, 2, 1, 1],
-      TILES_PER_EDGE: [1, 1, 1, 40, 40, 80, 80, 320, 1000, 2000, 2000, 4000, 8000, 16000, 16000, 32000],
+  let requests;
+
+  before(() => {
+    requests = IITC.requests;
+  });
+
+  after(() => {
+    if (requests) IITC.requests = requests;
+    else delete IITC.requests;
+  });
+
+  it('populates params from the stock parameters and trims ZOOM_TO_LEVEL to 15 entries', () => {
+    IITC.requests = {
+      _stockParams: {
+        ZOOM_TO_LEVEL: [8, 8, 8, 8, 7, 7, 7, 6, 6, 5, 4, 4, 3, 2, 2, 1, 1],
+        TILES_PER_EDGE: [1, 1, 1, 40, 40, 80, 80, 320, 1000, 2000, 2000, 4000, 8000, 16000, 16000, 32000],
+      },
     };
 
     IITC.map.tiles.setupParams();
 
     expect(IITC.map.tiles.params.ZOOM_TO_LEVEL).to.have.lengthOf(15);
-    expect(IITC.map.tiles.params.TILES_PER_EDGE).to.have.lengthOf(16);
+    expect(IITC.map.tiles.params.TILES_PER_EDGE).to.equal(IITC.requests._stockParams.TILES_PER_EDGE);
     expect(IITC.map.tiles.params.ZOOM_TO_LINK_LENGTH).to.be.an('array');
   });
 
   it('warns via a dialog and uses fallback defaults when stock params are missing', () => {
-    globalThis.window.niantic_params = {};
+    IITC.requests = { _stockParams: { CURRENT_VERSION: 'version' } };
     const dialog = sinon.stub(window, 'dialog');
 
     try {
