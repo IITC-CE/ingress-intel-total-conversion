@@ -12,7 +12,7 @@ IITC.requests = {};
  * Requests sent and not finished yet
  *
  * @memberof IITC.requests
- * @type {jqXHR[]}
+ * @type {Array<{abort: Function}>}
  * @private
  */
 IITC.requests._active = [];
@@ -80,7 +80,7 @@ IITC.requests.RequestError = class RequestError extends Error {
  * @returns {Promise<Object>} The response. Rejects with {@link IITC.requests.RequestError},
  *   or with the error that stops the request from being built
  */
-IITC.requests.post = async function (action, data, { signal } = {}) {
+IITC.requests.post = async (action, data, { signal } = {}) => {
   if (IITC.requests._latestFailureTime && IITC.requests._latestFailureTime < Date.now() - 120 * 1000) {
     // no errors in the last two minutes - clear the error count
     IITC.requests._failedCount = 0;
@@ -99,7 +99,7 @@ IITC.requests.post = async function (action, data, { signal } = {}) {
   }
 
   // an error here rejects the promise, before the request is added to the active requests
-  const body = JSON.stringify($.extend({}, data, { v: IITC.requests._stockParams.CURRENT_VERSION }));
+  const body = JSON.stringify({ ...data, v: IITC.requests._stockParams.CURRENT_VERSION });
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'X-CSRFToken': window.readCookie('csrftoken'),
@@ -138,7 +138,7 @@ const send = async (action, options) => {
   let response;
   let responseText;
   try {
-    response = await fetch('/r/' + action, options);
+    response = await fetch(`/r/${action}`, options);
     responseText = await response.text();
   } catch (error) {
     // the request was aborted, or the network failed
@@ -162,7 +162,7 @@ const send = async (action, options) => {
   }
 
   // the server can answer with HTTP success and an error in the JSON
-  if (json && json.error === 'out of date') {
+  if (json?.error === 'out of date') {
     throw new IITC.requests.RequestError('out of date', { status, statusText, responseText });
   }
 
@@ -224,10 +224,10 @@ IITC.requests._showPrompt = (reason) => {
  *
  * @memberof IITC.requests
  * @private
- * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
+ * @param {{abort: Function}} request - The request
  */
-IITC.requests._add = function (ajax) {
-  IITC.requests._active.push(ajax);
+IITC.requests._add = (request) => {
+  IITC.requests._active.push(request);
   IITC.statusbar.map.update();
 };
 
@@ -236,10 +236,10 @@ IITC.requests._add = function (ajax) {
  *
  * @memberof IITC.requests
  * @private
- * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
+ * @param {{abort: Function}} request - The request
  */
-IITC.requests._remove = function (ajax) {
-  const index = IITC.requests._active.indexOf(ajax);
+IITC.requests._remove = (request) => {
+  const index = IITC.requests._active.indexOf(request);
   if (index !== -1) IITC.requests._active.splice(index, 1);
   IITC.statusbar.map.update();
 };
@@ -250,11 +250,9 @@ IITC.requests._remove = function (ajax) {
  * @memberof IITC.requests
  * @private
  */
-IITC.requests._abortAll = function () {
+IITC.requests._abortAll = () => {
   // an entry can leave the list while it is aborted, thus iterate over a copy
-  $.each(IITC.requests._active.slice(), function (ind, actReq) {
-    if (actReq) actReq.abort();
-  });
+  for (const request of IITC.requests._active.slice()) request?.abort();
 
   IITC.requests._active = [];
   IITC.requests._failedCount = 0;

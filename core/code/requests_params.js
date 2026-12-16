@@ -18,33 +18,33 @@ IITC.requests._stockParams = undefined;
  * @private
  * @returns {Object} The parameters found, see {@link IITC.requests._stockParams}
  */
-IITC.requests._extractParams = function () {
+IITC.requests._extractParams = () => {
   const params = {};
 
   // extract the former nemesis.dashboard.config.CURRENT_VERSION from the code
-  var reVersion = new RegExp('"X-CSRFToken".*[a-z].v="([a-f0-9]{40})";');
+  const reVersion = /"X-CSRFToken".*[a-z].v="([a-f0-9]{40})";/;
 
-  var minified = new RegExp('^[a-zA-Z$][a-zA-Z$0-9]?$');
+  const minified = /^[a-zA-Z$][a-zA-Z$0-9]?$/;
 
-  for (var topLevel in window) {
+  for (const topLevel in window) {
     if (minified.test(topLevel)) {
       // a minified object - check for minified prototype entries
 
-      var topObject = window[topLevel];
-      if (topObject && topObject.prototype) {
+      const topObject = window[topLevel];
+      if (topObject?.prototype) {
         // the object has a prototype - iterate through the properties of that
-        for (var secLevel in topObject.prototype) {
+        for (const secLevel in topObject.prototype) {
           if (minified.test(secLevel)) {
             // looks like we've found an object of the format "XX.prototype.YY"...
-            var item = topObject.prototype[secLevel];
+            const item = topObject.prototype[secLevel];
 
-            if (item && typeof item === 'function') {
+            if (typeof item === 'function') {
               // a function - test it against the relevant regular expressions
-              var funcStr = item.toString();
+              const funcStr = item.toString();
 
-              var match = reVersion.exec(funcStr);
+              const match = reVersion.exec(funcStr);
               if (match) {
-                log.debug('Found former CURRENT_VERSION in ' + topLevel + '.prototype.' + secLevel);
+                log.debug(`Found former CURRENT_VERSION in ${topLevel}.prototype.${secLevel}`);
                 params.CURRENT_VERSION = match[1];
               }
             }
@@ -52,11 +52,11 @@ IITC.requests._extractParams = function () {
         }
       } // end 'if .prototype'
 
-      if (topObject && Array.isArray && Array.isArray(topObject)) {
+      if (Array.isArray(topObject)) {
         // find all non-zero length arrays containing just numbers
         if (topObject.length > 0) {
-          var justInts = true;
-          for (var i = 0; i < topObject.length; i++) {
+          let justInts = true;
+          for (let i = 0; i < topObject.length; i++) {
             if (typeof topObject[i] !== 'number' || topObject[i] !== parseInt(topObject[i])) {
               justInts = false;
               break;
@@ -74,7 +74,7 @@ IITC.requests._extractParams = function () {
 
               if (topObject[0] === 8) {
                 // check for tile levels
-                var decreasing = true;
+                let decreasing = true;
                 for (let i = 1; i < topObject.length; i++) {
                   if (topObject[i - 1] < topObject[i]) {
                     decreasing = false;
@@ -88,7 +88,7 @@ IITC.requests._extractParams = function () {
 
               // 2015-06-25 - changed to top value of 64000, then to 32000 - allow for them to restore it just in case
               if (topObject[topObject.length - 1] >= 9000 && topObject[topObject.length - 1] <= 64000) {
-                var increasing = true;
+                let increasing = true;
                 for (let i = 1; i < topObject.length; i++) {
                   if (topObject[i - 1] > topObject[i]) {
                     increasing = false;
@@ -116,7 +116,7 @@ IITC.requests._extractParams = function () {
  * @memberof IITC.requests
  * @private
  */
-IITC.requests._setup = function () {
+IITC.requests._setup = () => {
   IITC.requests._stockParams = IITC.requests._extractParams();
 
   if (IITC.requests._stockParams.CURRENT_VERSION === undefined) {

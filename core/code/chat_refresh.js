@@ -30,22 +30,22 @@ IITC.chat._refreshFunctions = [];
  * @memberof IITC.chat
  * @param {number} [delay] - Optional delay in milliseconds for the next refresh
  */
-IITC.chat.scheduleRefresh = function (delay) {
-  if (refreshTimeout) clearTimeout(refreshTimeout);
+IITC.chat.scheduleRefresh = (delay) => {
+  clearTimeout(refreshTimeout);
 
-  var t = 0;
+  let t;
   if (delay) {
     t = delay;
     // ensure the delay can't cause too fast a refresh if repeatedly used (e.g. lots of scrolling/zooming)
-    let timeSinceLastRefresh = new Date().getTime() - lastRefreshTime;
-    if (timeSinceLastRefresh < 0) timeSinceLastRefresh = 0; // in case of clock adjustments
+    // the time is never less than 0, in case of clock adjustments
+    const timeSinceLastRefresh = Math.max(0, Date.now() - lastRefreshTime);
     if (timeSinceLastRefresh < window.MINIMUM_OVERRIDE_REFRESH * 1000) {
       t = window.MINIMUM_OVERRIDE_REFRESH * 1000 - timeSinceLastRefresh;
     }
   } else {
     t = window.REFRESH * 1000;
 
-    var adj = window.ZOOM_LEVEL_ADJ * (18 - window.map.getZoom());
+    const adj = window.ZOOM_LEVEL_ADJ * (18 - window.map.getZoom());
     if (adj > 0) t += adj * 1000;
   }
 
@@ -73,23 +73,22 @@ IITC.chat.pauseRefresh = () => {
  * @memberof IITC.chat
  * @private
  */
-IITC.chat._stopRefresh = function () {
-  if (refreshTimeout) clearTimeout(refreshTimeout);
+IITC.chat._stopRefresh = () => {
+  clearTimeout(refreshTimeout);
 };
 
 // calls each function of the refresh, and schedules the next refresh
-const refresh = function () {
+const refresh = () => {
   IITC.chat.scheduleRefresh();
 
   if (IITC.idle.isIdle()) return;
 
   if (pauses.size > 0) return;
 
-  lastRefreshTime = new Date().getTime();
+  lastRefreshTime = Date.now();
 
-  $.each(IITC.chat._refreshFunctions, function (ind, f) {
-    f();
-  });
+  // a copy, as a refresh function can add another one
+  for (const f of IITC.chat._refreshFunctions.slice()) f();
 };
 
 /**
@@ -99,7 +98,7 @@ const refresh = function () {
  * @memberof IITC.chat
  * @private
  */
-IITC.chat._setupRefresh = function () {
+IITC.chat._setupRefresh = () => {
   window.map.on('movestart', () => {
     IITC.comm._abortRequests();
     IITC.chat._stopRefresh();
