@@ -480,11 +480,13 @@ window.postAjax = (action, data, successCallback, errorCallback) => {
   };
   const blocked = IITC.requests._blocked;
 
-  IITC.requests.post(action, data, { signal: controller.signal }).then(
+  IITC.requests._postWithResponse(action, data, { signal: controller.signal }).then(
     (response) => {
-      request.status = 200;
-      request.statusText = 'success';
-      successCallback(response, 'success', request);
+      request.status = response.status;
+      // as jQuery, the text status stands in for a status text the response does not have
+      request.statusText = response.statusText || 'success';
+      request.responseText = response.responseText;
+      successCallback(response.data, 'success', request);
     },
     (error) => {
       if (!(error instanceof IITC.requests.RequestError)) throw error;

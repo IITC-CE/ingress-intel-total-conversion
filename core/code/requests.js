@@ -103,7 +103,24 @@ IITC.requests.RequestError = class RequestError extends Error {
  * @returns {Promise<Object>} The response. Rejects with {@link IITC.requests.RequestError},
  *   or with the error that stops the request from being built
  */
-IITC.requests.post = async (action, data, { signal } = {}) => {
+IITC.requests.post = async (action, data, options) => {
+  const response = await IITC.requests._postWithResponse(action, data, options);
+  return response.data;
+};
+
+/**
+ * Sends a request to the Intel API, as {@link IITC.requests.post} does
+ *
+ * @memberof IITC.requests
+ * @private
+ * @param {string} action - The last part of the URL, after `/r/`
+ * @param {Object} data - The data to send as JSON
+ * @param {Object} [options]
+ * @param {AbortSignal} [options.signal] - Aborts the request
+ * @returns {Promise<{data: Object, status: number, statusText: string, responseText: string}>}
+ *   The response data, and the status, the status text and the text of the response
+ */
+IITC.requests._postWithResponse = async (action, data, { signal } = {}) => {
   // a prompt blocks all requests while it is open
   if (IITC.requests._blocked) {
     IITC.requests._countFailure();
@@ -167,7 +184,7 @@ const send = async (action, options) => {
   }
 
   // no content: no data, and no error
-  if (status === 204) return undefined;
+  if (status === 204) return { data: undefined, status, statusText, responseText };
 
   let json;
   try {
@@ -181,7 +198,7 @@ const send = async (action, options) => {
     throw new IITC.requests.RequestError('out of date', { status, statusText, responseText });
   }
 
-  return json;
+  return { data: json, status, statusText, responseText };
 };
 
 // the prompts that block all requests while they are open, by their reason

@@ -454,13 +454,22 @@ describe('IITC.requests', () => {
       const error = sinon.spy();
       const request = window.postAjax('getPortalDetails', { guid: 'guid1' }, success, error);
 
-      await sent[0].respond(200, '{"result":[1,2]}');
+      await sent[0].respond(201, '{"result":[1,2]}', 'Created');
       await flush();
 
       expect(success.calledOnce).to.be.true;
       expect(success.firstCall.args).to.deep.equal([{ result: [1, 2] }, 'success', request]);
-      expect(request.status).to.equal(200);
+      expect(request).to.include({ status: 201, statusText: 'Created', responseText: '{"result":[1,2]}' });
       expect(error.called).to.be.false;
+    });
+
+    it('gives the request a text status when the response has no status text', async () => {
+      const request = window.postAjax('getPortalDetails', {}, () => {});
+
+      await sent[0].respond(200, '{}', '');
+      await flush();
+
+      expect(request.statusText).to.equal('success');
     });
 
     it('passes the request, the text status and the error to the error callback', async () => {
