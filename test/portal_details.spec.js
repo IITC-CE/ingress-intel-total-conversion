@@ -89,32 +89,40 @@ describe('IITC.portal.details cache', () => {
 });
 
 describe('IITC.portal.details.request', () => {
-  let originalPostAjax;
+  let requests;
+  // a request of IITC.requests.post that answers at once
+  const answer = (result) => ({ then: (onSuccess) => onSuccess(result) });
+  const failure = () => ({ then: (onSuccess, onFailure) => onFailure({ reason: 'error' }) });
+  const respondWith = (fakePost) => {
+    IITC.requests = { post: sinon.stub().callsFake(fakePost) };
+    return IITC.requests.post;
+  };
 
   beforeEach(() => {
-    originalPostAjax = window.postAjax;
+    requests = IITC.requests;
     setupWithMockCache();
   });
 
   afterEach(() => {
     restoreCache();
-    window.postAjax = originalPostAjax;
+    if (requests) IITC.requests = requests;
+    else delete IITC.requests;
   });
 
   it('de-duplicates concurrent requests for the same portal', () => {
-    window.postAjax = sinon.stub(); // never invokes callbacks -> request stays pending
+    const post = respondWith(() => new Promise(() => {})); // never settles -> request stays pending
 
     const first = IITC.portal.details.request('DUP');
     const second = IITC.portal.details.request('DUP');
 
-    expect(window.postAjax.calledOnce).to.be.true;
+    expect(post.calledOnceWith('getPortalDetails', { guid: 'DUP' })).to.be.true;
     expect(first).to.equal(second);
   });
 
   it('stores details and fires portalDetailLoaded on success', () => {
     IITC.portal.details.setup();
     window.runHooks = sinon.spy();
-    window.postAjax = (action, params, success) => success({ result: new Array(14).fill(0) });
+    respondWith(() => answer({ result: new Array(14).fill(0) }));
 
     IITC.portal.details.request('OK');
 
@@ -124,7 +132,7 @@ describe('IITC.portal.details.request', () => {
 
   it('fires portalDetailLoaded with success=false on failure', () => {
     window.runHooks = sinon.spy();
-    window.postAjax = (action, params, success, error) => error();
+    respondWith(failure);
 
     IITC.portal.details.request('FAIL');
 
@@ -134,7 +142,7 @@ describe('IITC.portal.details.request', () => {
   it('resolves a native promise and keeps jQuery-style .done() for compatibility', async () => {
     IITC.portal.details.setup();
     window.runHooks = sinon.spy();
-    window.postAjax = (action, params, success) => success({ result: new Array(14).fill(0) });
+    respondWith(() => answer({ result: new Array(14).fill(0) }));
 
     const promise = IITC.portal.details.request('DONE');
 
@@ -151,7 +159,7 @@ describe('IITC.portal.details.request', () => {
   it('rejects and keeps jQuery-style .fail() for compatibility', async () => {
     IITC.portal.details.setup();
     window.runHooks = sinon.spy();
-    window.postAjax = (action, params, success, error) => error();
+    respondWith(failure);
 
     const promise = IITC.portal.details.request('FAILP');
 
@@ -164,12 +172,11 @@ describe('IITC.portal.details.request', () => {
   it('clears the queue after settling so a later call re-fetches', async () => {
     IITC.portal.details.setup();
     window.runHooks = sinon.spy();
-    const postAjax = sinon.stub().callsFake((action, params, success) => success({ result: new Array(14).fill(0) }));
-    window.postAjax = postAjax;
+    const post = respondWith(() => answer({ result: new Array(14).fill(0) }));
 
     await IITC.portal.details.request('REFETCH');
     await IITC.portal.details.request('REFETCH');
 
-    expect(postAjax.calledTwice).to.be.true;
+    expect(post.calledTwice).to.be.true;
   });
 });

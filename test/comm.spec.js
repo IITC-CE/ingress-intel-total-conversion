@@ -20,6 +20,13 @@ await import('../core/code/portal.js');
 await import('../core/code/portal_display.js');
 await import('../core/code/statusbar.js');
 
+// a request of IITC.requests.post that keeps its callbacks, so a test answers it
+const fakeRequest = () => {
+  const request = {};
+  request.then = (onSuccess, onFailure) => Object.assign(request, { onSuccess, onFailure });
+  return request;
+};
+
 describe('IITC.comm.parseMsgData', () => {
   it('parses a player-generated public message', () => {
     const raw = [
@@ -466,27 +473,40 @@ describe('IITC.comm._genPostData', () => {
 });
 
 describe('IITC.comm.sendChatMessage', () => {
-  afterEach(() => sinon.restore());
+  let requests;
+  let post;
+
+  beforeEach(() => {
+    requests = IITC.requests;
+    post = sinon.stub().callsFake(fakeRequest);
+    IITC.requests = { post };
+  });
+
+  afterEach(() => {
+    if (requests) IITC.requests = requests;
+    else delete IITC.requests;
+    sinon.restore();
+  });
 
   it('posts to sendPlext with the map centre coordinates', () => {
-    const postAjax = sinon.stub(window, 'postAjax');
     IITC.comm.sendChatMessage('all', 'hello');
-    expect(postAjax.calledOnce).to.be.true;
-    const [action, payload] = postAjax.firstCall.args;
+    expect(post.calledOnce).to.be.true;
+    const [action, payload] = post.firstCall.args;
     expect(action).to.equal('sendPlext');
     expect(payload).to.deep.equal({ message: 'hello', latE6: 0, lngE6: 0, tab: 'all' });
   });
 
   it('ignores channels other than all/faction', () => {
-    const postAjax = sinon.stub(window, 'postAjax');
     IITC.comm.sendChatMessage('alerts', 'nope');
-    expect(postAjax.called).to.be.false;
+    expect(post.called).to.be.false;
   });
 });
 
 describe('IITC.comm.requestChannel', () => {
   let origClamp;
   let origGetBounds;
+  let requests;
+  let post;
   const bounds = {
     pad() {
       return bounds;
@@ -513,11 +533,21 @@ describe('IITC.comm.requestChannel', () => {
     // give renderChannel a layout-less element (IITC.utils._isVisible → false in jsdom) so renderData early-returns
     document.body.innerHTML = '<div id="chatall"></div>';
     IITC.comm._channelsData.all = undefined;
+    requests = IITC.requests;
+    // as IITC.requests.post, an abort fails the request
+    post = sinon.stub().callsFake((action, data, { signal }) => {
+      const request = fakeRequest();
+      signal.addEventListener('abort', () => request.onFailure({ reason: 'abort' }));
+      return request;
+    });
+    IITC.requests = { post, _failedCount: 0 };
   });
 
   afterEach(() => {
     // end the requests a spec leaves running, so they do not block the requests of the next specs
     IITC.comm._abortRequests();
+    if (requests) IITC.requests = requests;
+    else delete IITC.requests;
     document.body.innerHTML = '';
     sinon.restore();
   });
@@ -527,57 +557,55 @@ describe('IITC.comm.requestChannel', () => {
     const sample = {
       result: [['a', 100, { plext: { plextType: 'PLAYER_GENERATED', team: 'RESISTANCE', categories: 1, markup: [['TEXT', { plain: 'm' }]] } }]],
     };
-    const postAjax = sinon.stub(window, 'postAjax').callsFake((action, d, success) => success(sample));
-
     IITC.comm.requestChannel('all', false);
+    post.firstCall.returnValue.onSuccess(sample);
 
-    expect(postAjax.calledOnce).to.be.true;
-    expect(postAjax.firstCall.args[0]).to.equal('getPlexts');
+    expect(post.calledOnce).to.be.true;
+    expect(post.firstCall.args[0]).to.equal('getPlexts');
     expect(IITC.comm._channelsData.all.data).to.have.property('a');
     expect(runHooks.calledWith('publicChatDataAvailable')).to.be.true; // 'all' maps to the legacy hook name
     expect(runHooks.calledWith('commDataAvailable')).to.be.true;
   });
 
   it('aborts the running request of each channel, and lets the next request go', () => {
-    // a running request that calls the error callback when aborted
-    const postAjax = sinon.stub(window, 'postAjax').callsFake((action, d, success, error) => ({
-      abort: sinon.spy(() => error(null, 'abort')),
-    }));
-
     IITC.comm.requestChannel('all', false);
     IITC.comm.requestChannel('faction', false);
-    const [all, faction] = postAjax.returnValues;
     IITC.comm._abortRequests();
 
-    expect(all.abort.calledOnce).to.be.true;
-    expect(faction.abort.calledOnce).to.be.true;
+    expect(post.firstCall.args[2].signal.aborted).to.be.true;
+    expect(post.secondCall.args[2].signal.aborted).to.be.true;
+    // an aborted request is not sent again
+    expect(post.calledTwice).to.be.true;
     IITC.comm.requestChannel('all', false);
-    expect(postAjax.calledThrice).to.be.true;
+    expect(post.calledThrice).to.be.true;
   });
 
   it('counts a response without messages as a failed request', () => {
-    const requests = IITC.requests;
-    IITC.requests = { _failedCount: 0 };
-    sinon.stub(window, 'postAjax').callsFake((action, d, success) => success({ error: 'some error' }));
-    try {
-      IITC.comm.requestChannel('all', false);
+    IITC.comm.requestChannel('all', false);
+    post.firstCall.returnValue.onSuccess({ error: 'some error' });
 
-      expect(IITC.requests._failedCount).to.equal(1);
-      expect(IITC.requests._latestFailureTime).to.be.a('number');
-    } finally {
-      if (requests) IITC.requests = requests;
-      else delete IITC.requests;
-    }
+    expect(IITC.requests._failedCount).to.equal(1);
+    expect(IITC.requests._latestFailureTime).to.be.a('number');
+  });
+
+  it('sends a failed request again once, and lets the next request go', () => {
+    IITC.comm.requestChannel('all', false);
+    post.firstCall.returnValue.onFailure({ reason: 'error' });
+    expect(post.calledTwice).to.be.true;
+
+    post.secondCall.returnValue.onFailure({ reason: 'error' });
+    expect(post.calledTwice).to.be.true;
+    IITC.comm.requestChannel('all', false);
+    expect(post.calledThrice).to.be.true;
   });
 
   it('skips the request and refreshes the status bar when idle', () => {
     sinon.stub(IITC.idle, 'isIdle').returns(true);
     const update = sinon.stub(IITC.statusbar.map, 'update');
-    const postAjax = sinon.stub(window, 'postAjax');
 
     IITC.comm.requestChannel('all', false);
 
     expect(update.calledOnce).to.be.true;
-    expect(postAjax.called).to.be.false;
+    expect(post.called).to.be.false;
   });
 });

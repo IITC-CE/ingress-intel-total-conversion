@@ -282,9 +282,7 @@ function sendChatMessage(tab, msg) {
 
   const errMsg = `Your message could not be delivered. You can copy&paste it here and try again if you want:\n\n${msg}`;
 
-  window.postAjax(
-    'sendPlext',
-    data,
+  IITC.requests.post('sendPlext', data).then(
     (response) => {
       if (response.error) alert(errMsg);
       IITC.chat.scheduleRefresh(0.1 * 1000); // only comm uses the refresh timer stuff, so a perfect way of forcing an early refresh after a send message
@@ -386,7 +384,7 @@ function _genPostData(channel, getOlderMsgs, ...args) {
 }
 
 const _requestRunning = {};
-// the latest request of each channel
+// the abort controller of the latest request of each channel
 const _requests = {};
 
 /**
@@ -404,9 +402,9 @@ function requestChannel(channel, getOlderMsgs, isRetry) {
   document.querySelector(`#chatcontrols a[data-channel='${channel}']`)?.classList.add('loading');
 
   const d = IITC.comm._genPostData(channel, getOlderMsgs);
-  _requests[channel] = window.postAjax(
-    'getPlexts',
-    d,
+  const controller = new AbortController();
+  _requests[channel] = controller;
+  IITC.requests.post('getPlexts', d, { signal: controller.signal }).then(
     (data) => {
       _handleChannel(channel, data, getOlderMsgs, d.ascendingTimestampOrder);
     },
@@ -414,8 +412,8 @@ function requestChannel(channel, getOlderMsgs, isRetry) {
       ? () => {
           _requestRunning[channel] = false;
         }
-      : (_, textStatus) => {
-          if (textStatus === 'abort') _requestRunning[channel] = false;
+      : (error) => {
+          if (error?.reason === 'abort') _requestRunning[channel] = false;
           else IITC.comm.requestChannel(channel, getOlderMsgs, true);
         }
   );
@@ -429,7 +427,7 @@ function requestChannel(channel, getOlderMsgs, isRetry) {
  * @private
  */
 function _abortRequests() {
-  Object.values(_requests).forEach((request) => request?.abort());
+  Object.values(_requests).forEach((controller) => controller.abort());
 }
 
 /**

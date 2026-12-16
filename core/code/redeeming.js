@@ -224,14 +224,12 @@ IITC.redeem.setup = function () {
     const passcode = input.value.replace(/[^\x20-\x7E]+/g, '');
     if (!passcode) return;
 
-    window.postAjax(
-      'redeemReward',
-      { passcode },
+    IITC.requests.post('redeemReward', { passcode }).then(
       (data) => handleResponse(passcode, data),
-      (response) => {
-        // no response for a request postAjax blocks, as it does once IITC is out of date
-        const reason = response?.status
-          ? `${IITC.redeem.statuses[response.status] || 'The server indicated an error.'} (HTTP ${response.status})`
+      (error) => {
+        // no status when the request did not get a response, for example when it is blocked
+        const reason = error?.status
+          ? `${IITC.redeem.statuses[error.status] || 'The server indicated an error.'} (HTTP ${error.status})`
           : 'No status code was returned.';
         window.dialog({
           title: `Request failed: ${passcode}`,

@@ -401,31 +401,31 @@ window.plugin.missions = {
   },
 
   loadMissionsInBounds: function (bounds, callback, errorcallback) {
-    window.postAjax(
-      'getTopMissionsInBounds',
-      {
+    IITC.requests
+      .post('getTopMissionsInBounds', {
         northE6: (bounds.getNorth() * 1000000) | 0,
         southE6: (bounds.getSouth() * 1000000) | 0,
         westE6: (bounds.getWest() * 1000000) | 0,
         eastE6: (bounds.getEast() * 1000000) | 0,
-      },
-      function (data) {
-        var missions = data.result.map(decodeMissionSummary);
-        if (!missions) {
-          if (errorcallback) {
-            errorcallback('Invalid data');
+      })
+      .then(
+        function (data) {
+          var missions = data.result.map(decodeMissionSummary);
+          if (!missions) {
+            if (errorcallback) {
+              errorcallback('Invalid data');
+            }
+            return;
           }
-          return;
+          callback(missions, 'Missions in View');
+        },
+        function (error) {
+          console.error('Error loading missions in bounds', arguments);
+          if (errorcallback) {
+            errorcallback(error);
+          }
         }
-        callback(missions, 'Missions in View');
-      },
-      function (error) {
-        console.error('Error loading missions in bounds', arguments);
-        if (errorcallback) {
-          errorcallback(error);
-        }
-      }
-    );
+      );
   },
 
   loadPortalMissions: function (guid, callback, errorcallback) {
@@ -435,37 +435,37 @@ window.plugin.missions = {
       callback(me.cacheByPortalGuid[guid].data);
       return;
     }
-    window.postAjax(
-      'getTopMissionsForPortal',
-      {
+    IITC.requests
+      .post('getTopMissionsForPortal', {
         guid: guid,
-      },
-      function (data) {
-        var missions = data.result.map(decodeMissionSummary);
-        if (!missions) {
-          if (errorcallback) {
-            errorcallback('Invalid data');
+      })
+      .then(
+        function (data) {
+          var missions = data.result.map(decodeMissionSummary);
+          if (!missions) {
+            if (errorcallback) {
+              errorcallback('Invalid data');
+            }
+            return;
           }
-          return;
-        }
 
-        IITC.hooks.fire('plugin-missions-on-portal-loaded', { missions: missions, portalguid: guid });
+          IITC.hooks.fire('plugin-missions-on-portal-loaded', { missions: missions, portalguid: guid });
 
-        me.cacheByPortalGuid[guid] = {
-          time: Date.now(),
-          data: missions,
-        };
-        me.storeCache();
-        callback(missions);
-      },
-      function (error) {
-        console.error('Error loading portal missions', arguments);
-        if (errorcallback) {
-          errorcallback(error);
+          me.cacheByPortalGuid[guid] = {
+            time: Date.now(),
+            data: missions,
+          };
+          me.storeCache();
+          callback(missions);
+        },
+        function (error) {
+          console.error('Error loading portal missions', arguments);
+          if (errorcallback) {
+            errorcallback(error);
+          }
+          // awww
         }
-        // awww
-      }
-    );
+      );
   },
 
   loadMission: function (guid, callback, errorcallback) {
@@ -475,39 +475,39 @@ window.plugin.missions = {
       callback(this.getMissionCache(guid, true));
       return;
     }
-    window.postAjax(
-      'getMissionDetails',
-      {
+    IITC.requests
+      .post('getMissionDetails', {
         guid: guid,
-      },
-      function (data) {
-        var mission = decodeMission(data.result);
-        if (!mission) {
-          if (errorcallback) {
-            errorcallback('Invalid data');
+      })
+      .then(
+        function (data) {
+          var mission = decodeMission(data.result);
+          if (!mission) {
+            if (errorcallback) {
+              errorcallback('Invalid data');
+            }
+            return;
           }
-          return;
+
+          IITC.hooks.fire('plugin-missions-loaded-mission', { mission: mission });
+
+          me.cacheByMissionGuid[guid] = {
+            time: Date.now(),
+            data: mission,
+          };
+          me.storeCache();
+
+          callback(mission);
+        },
+        function (error) {
+          console.error('Error loading mission data: ' + guid + ', ' + Array.prototype.slice.call(arguments));
+
+          if (errorcallback) {
+            errorcallback(error);
+          }
+          // awww
         }
-
-        IITC.hooks.fire('plugin-missions-loaded-mission', { mission: mission });
-
-        me.cacheByMissionGuid[guid] = {
-          time: Date.now(),
-          data: mission,
-        };
-        me.storeCache();
-
-        callback(mission);
-      },
-      function (error) {
-        console.error('Error loading mission data: ' + guid + ', ' + Array.prototype.slice.call(arguments));
-
-        if (errorcallback) {
-          errorcallback(error);
-        }
-        // awww
-      }
-    );
+      );
   },
 
   renderMissionList: function (missions) {

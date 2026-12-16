@@ -58,7 +58,6 @@ globalThis.window = {
   dialog: () => {},
   isSmartphone: () => false,
   isApp: false,
-  postAjax: () => {},
   useAppPanes: () => false,
   useAndroidPanes: () => false,
   show: () => {},
