@@ -538,7 +538,7 @@ describe('IITC.comm.requestChannel', () => {
       signal.addEventListener('abort', () => request.onFailure({ reason: 'abort' }));
       return request;
     });
-    IITC.requests = { post, _failedCount: 0 };
+    IITC.requests = { post, _countFailure: sinon.spy() };
   });
 
   afterEach(() => {
@@ -582,8 +582,7 @@ describe('IITC.comm.requestChannel', () => {
     IITC.comm.requestChannel('all', false);
     post.firstCall.returnValue.onSuccess({ error: 'some error' });
 
-    expect(IITC.requests._failedCount).to.equal(1);
-    expect(IITC.requests._latestFailureTime).to.be.a('number');
+    expect(IITC.requests._countFailure.calledOnce).to.be.true;
   });
 
   it('sends a failed request again once, and lets the next request go', () => {

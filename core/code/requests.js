@@ -44,6 +44,29 @@ IITC.requests._latestFailureTime = undefined;
  */
 IITC.requests._blocked = false;
 
+// the failure count clears when no request fails for this time, in milliseconds
+const FAILURE_COUNT_LIFETIME = 60 * 1000;
+let clearFailuresTimeout;
+
+/**
+ * Counts a failed request
+ * The count clears when no request fails for a minute
+ *
+ * @memberof IITC.requests
+ * @private
+ */
+IITC.requests._countFailure = () => {
+  IITC.requests._failedCount++;
+  IITC.requests._latestFailureTime = Date.now();
+
+  clearTimeout(clearFailuresTimeout);
+  clearFailuresTimeout = setTimeout(() => {
+    IITC.requests._failedCount = 0;
+    IITC.requests._latestFailureTime = undefined;
+    IITC.statusbar.map.update();
+  }, FAILURE_COUNT_LIFETIME);
+};
+
 /**
  * The error a request rejects with
  *
@@ -81,16 +104,9 @@ IITC.requests.RequestError = class RequestError extends Error {
  *   or with the error that stops the request from being built
  */
 IITC.requests.post = async (action, data, { signal } = {}) => {
-  if (IITC.requests._latestFailureTime && IITC.requests._latestFailureTime < Date.now() - 120 * 1000) {
-    // no errors in the last two minutes - clear the error count
-    IITC.requests._failedCount = 0;
-    IITC.requests._latestFailureTime = undefined;
-  }
-
   // a prompt blocks all requests while it is open
   if (IITC.requests._blocked) {
-    IITC.requests._failedCount++;
-    IITC.requests._latestFailureTime = Date.now();
+    IITC.requests._countFailure();
 
     // reject later: a handler that sends the request again at once does not loop
     return new Promise((resolve, reject) => {
@@ -122,8 +138,7 @@ IITC.requests.post = async (action, data, { signal } = {}) => {
       if (error.reason === 'out of date') IITC.requests._showPrompt('outOfDate');
 
       // an aborted request did not fail
-      if (error.reason !== 'abort') IITC.requests._failedCount++;
-      if (error.reason !== 'abort' && error.reason !== 'out of date') IITC.requests._latestFailureTime = Date.now();
+      if (error.reason !== 'abort') IITC.requests._countFailure();
 
       throw error;
     })

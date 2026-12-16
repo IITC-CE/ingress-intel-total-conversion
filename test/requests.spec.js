@@ -224,18 +224,21 @@ describe('IITC.requests', () => {
     expect(IITC.requests._active).to.be.empty;
   });
 
-  it('clears the failure count with the next request, two minutes after the last failure', async () => {
+  it('clears the failure count and updates the status bar a minute after the last failure', async () => {
     post('getPortalDetails', {});
     await sent[0].respond(500, '', 'Internal Server Error');
-
-    clock.tick(120 * 1000);
+    clock.tick(30 * 1000);
     post('getPortalDetails', {});
-    expect(IITC.requests._failedCount).to.equal(1);
+    await sent[1].respond(500, '', 'Internal Server Error');
 
+    clock.tick(60 * 1000 - 1);
+    expect(IITC.requests._failedCount).to.equal(2);
+
+    statusbar.update.resetHistory();
     clock.tick(1);
-    post('getPortalDetails', {});
     expect(IITC.requests._failedCount).to.equal(0);
     expect(IITC.requests._latestFailureTime).to.be.undefined;
+    expect(statusbar.update.calledOnce).to.be.true;
   });
 
   it('aborts every active request', async () => {
@@ -310,7 +313,7 @@ describe('IITC.requests', () => {
 
     expect(result.error.reason).to.equal('out of date');
     expect(IITC.requests._failedCount).to.equal(1);
-    expect(IITC.requests._latestFailureTime).to.be.undefined;
+    expect(IITC.requests._latestFailureTime).to.equal(Date.now());
     expect(dialog.calledOnce).to.be.true;
     expect(dialog.firstCall.args[0].title).to.equal('Reload IITC');
     expect(IITC.requests._blocked).to.be.true;
