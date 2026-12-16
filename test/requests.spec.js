@@ -8,8 +8,8 @@ import sinon from 'sinon';
 await import('../core/code/utils.js');
 await import('../core/code/_deprecated.js');
 
-// the modules replace window globals that other spec files mock
-// keep their values here and put them on window only while these specs run
+// the modules add window aliases
+// keep them here and put them on window only while these specs run
 const globals = [
   'outOfDateUserPrompt',
   'userLoggedOutPrompt',
@@ -414,15 +414,6 @@ describe('IITC.requests', () => {
       for (const [oldName, newName] of Object.entries(aliases)) {
         expect(window[oldName], oldName).to.equal(IITC.requests[newName]);
       }
-    });
-
-    // comm.js counts a response without a result through the legacy global
-    it('change the state of IITC.requests when assigned', () => {
-      window.failedRequestCount++;
-      window.blockOutOfDateRequests = true;
-
-      expect(IITC.requests._failedCount).to.equal(1);
-      expect(IITC.requests._blocked).to.be.true;
     });
 
     it('open the prompts through window.outOfDateUserPrompt and window.userLoggedOutPrompt', () => {

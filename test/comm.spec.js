@@ -555,6 +555,21 @@ describe('IITC.comm.requestChannel', () => {
     expect(postAjax.calledThrice).to.be.true;
   });
 
+  it('counts a response without messages as a failed request', () => {
+    const requests = IITC.requests;
+    IITC.requests = { _failedCount: 0 };
+    sinon.stub(window, 'postAjax').callsFake((action, d, success) => success({ error: 'some error' }));
+    try {
+      IITC.comm.requestChannel('all', false);
+
+      expect(IITC.requests._failedCount).to.equal(1);
+      expect(IITC.requests._latestFailureTime).to.be.a('number');
+    } finally {
+      if (requests) IITC.requests = requests;
+      else delete IITC.requests;
+    }
+  });
+
   it('skips the request and refreshes the status bar when idle', () => {
     sinon.stub(IITC.idle, 'isIdle').returns(true);
     const update = sinon.stub(IITC.statusbar.map, 'update');

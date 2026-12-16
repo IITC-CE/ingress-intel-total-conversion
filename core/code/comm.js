@@ -447,8 +447,8 @@ function _handleChannel(channel, data, olderMsgs, ascendingTimestampOrder) {
   document.querySelector(`#chatcontrols a[data-channel='${channel}']`)?.classList.remove('loading');
 
   if (!data || !data.result) {
-    window.failedRequestCount++;
-    window.latestFailedRequestTime = Date.now();
+    IITC.requests._failedCount++;
+    IITC.requests._latestFailureTime = Date.now();
     return log.warn(`${channel} comm error. Waiting for next auto-refresh.`);
   }
 

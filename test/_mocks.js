@@ -63,7 +63,6 @@ globalThis.window = {
   useAndroidPanes: () => false,
   show: () => {},
   CHAT_REQUEST_SCROLL_TOP: 200,
-  failedRequestCount: 0,
   REFRESH: 30,
   MAX_IDLE_TIME: 15 * 60,
 
