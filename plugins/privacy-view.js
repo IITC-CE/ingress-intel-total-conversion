@@ -55,7 +55,7 @@ privacyView.toggle = () => {
       // messages that arrived while the chat was hidden are not rendered yet
       const tab = IITC.chat.getActive();
       if (tab) IITC.chat.chooseTab(tab);
-      window.startRefreshTimeout(0.1 * 1000);
+      IITC.chat.scheduleRefresh(0.1 * 1000);
     }
   }
 };

@@ -398,3 +398,62 @@ window.outOfDateUserPrompt = () => IITC.requests._showPrompt('outOfDate');
  * @function userLoggedOutPrompt
  */
 window.userLoggedOutPrompt = () => IITC.requests._showPrompt('loggedOut');
+
+/**
+ * Tracks the active requests and keeps the functions of the chat refresh
+ *
+ * @deprecated
+ * @namespace window.requests
+ */
+window.requests = {
+  /**
+   * @deprecated
+   * @function window.requests.add
+   * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object
+   */
+  add: (ajax) => IITC.requests._add(ajax),
+
+  /**
+   * @deprecated
+   * @function window.requests.remove
+   * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object
+   */
+  remove: (ajax) => IITC.requests._remove(ajax),
+
+  /**
+   * @deprecated
+   * @function window.requests.abort
+   */
+  abort: () => IITC.requests._abortAll(),
+
+  /**
+   * Adds a function to call on each refresh of the chat
+   *
+   * @deprecated
+   * @function window.requests.addRefreshFunction
+   * @param {Function} f - The function to add
+   */
+  addRefreshFunction: (f) => {
+    IITC.chat._refreshFunctions.push(f);
+  },
+
+  // a plugin can replace this list with an empty one to pause the chat refresh
+  get _onRefreshFunctions() {
+    return IITC.chat._refreshFunctions;
+  },
+  set _onRefreshFunctions(functions) {
+    IITC.chat._refreshFunctions = functions;
+  },
+};
+
+/**
+ * Schedules the next refresh of the chat, or stops the refresh when the delay is -1
+ *
+ * @deprecated use `IITC.chat.scheduleRefresh(delay)` instead
+ * @function startRefreshTimeout
+ * @param {number} [override] - Delay in milliseconds for the next refresh
+ */
+window.startRefreshTimeout = (override) => {
+  if (override === -1) IITC.chat._stopRefresh();
+  else IITC.chat.scheduleRefresh(override);
+};

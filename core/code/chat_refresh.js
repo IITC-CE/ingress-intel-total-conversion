@@ -1,63 +1,39 @@
 /* global IITC -- eslint */
 
-/**
- * @file This file contains functions and variables related to request handling in IITC.
- * Note: only meant for portal/links/fields request, everything else does not count towards “loading”
- * @module request_handling
- */
-
-/**
- * Manages and tracks active requests within the application.
- * @namespace window.requests
- */
-window.requests = function () {};
+// Refreshes the chat at a regular interval, and soon after the map moves
 
 // time of last refresh
-window.requests._lastRefreshTime = 0;
+let lastRefreshTime = 0;
+// the timeout that starts the next refresh
+let refreshTimeout;
 
 /**
- * Adds an AJAX request to the activeRequests array and updates the status.
+ * Functions to call on each refresh. The chat adds its request on setup.
+ * A plugin can replace the list with an empty one to pause the refresh, and put the list back later
  *
- * @function window.requests.add
- * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
+ * @memberof IITC.chat
+ * @type {Function[]}
+ * @private
  */
-window.requests.add = (ajax) => IITC.requests._add(ajax);
+IITC.chat._refreshFunctions = [];
 
 /**
- * Removes an AJAX request from the activeRequests array and updates the status.
+ * Sets a timeout for the next refresh of the chat
+ * Ensures only one timeout is queued
+ * Can use a delay in milliseconds
+ * Especially useful if a little delay is required, for example when zooming
  *
- * @function window.requests.remove
- * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object.
+ * @memberof IITC.chat
+ * @param {number} [delay] - Optional delay in milliseconds for the next refresh
  */
-window.requests.remove = (ajax) => IITC.requests._remove(ajax);
-
-/**
- * Aborts all active AJAX requests and resets related variables and status.
- *
- * @function window.requests.abort
- */
-window.requests.abort = () => IITC.requests._abortAll();
-
-/**
- * Sets a timeout for the next automatic refresh of data. Ensures only one timeout is queued.
- * Can use an override time in milliseconds.
- * Especially useful if a little delay is required, for example when zooming.
- *
- * @function startRefreshTimeout
- * @param {number} [override] - Optional override time in milliseconds for the next refresh.
- */
-window.startRefreshTimeout = function (override) {
-  // may be required to remove 'paused during interaction' message in
-  // status bar
-  IITC.statusbar.map.update();
-  if (window.refreshTimeout) clearTimeout(window.refreshTimeout);
-  if (override === -1) return; // don't set a new timeout
+IITC.chat.scheduleRefresh = function (delay) {
+  if (refreshTimeout) clearTimeout(refreshTimeout);
 
   var t = 0;
-  if (override) {
-    t = override;
-    // ensure override can't cause too fast a refresh if repeatedly used (e.g. lots of scrolling/zooming)
-    let timeSinceLastRefresh = new Date().getTime() - window.requests._lastRefreshTime;
+  if (delay) {
+    t = delay;
+    // ensure the delay can't cause too fast a refresh if repeatedly used (e.g. lots of scrolling/zooming)
+    let timeSinceLastRefresh = new Date().getTime() - lastRefreshTime;
     if (timeSinceLastRefresh < 0) timeSinceLastRefresh = 0; // in case of clock adjustments
     if (timeSinceLastRefresh < window.MINIMUM_OVERRIDE_REFRESH * 1000) {
       t = window.MINIMUM_OVERRIDE_REFRESH * 1000 - timeSinceLastRefresh;
@@ -69,39 +45,48 @@ window.startRefreshTimeout = function (override) {
     if (adj > 0) t += adj * 1000;
   }
 
-  window.refreshTimeout = setTimeout(window.requests._callOnRefreshFunctions, t);
-  IITC.statusbar.map.update();
+  refreshTimeout = setTimeout(refresh, t);
 };
 
-window.requests._onRefreshFunctions = [];
-
 /**
- * Calls each function in the _onRefreshFunctions array, handling the automatic refresh process.
+ * Stops the refresh of the chat until the next call of {@link IITC.chat.scheduleRefresh}
  *
+ * @memberof IITC.chat
  * @private
- * @function window.requests._callOnRefreshFunctions
  */
-window.requests._callOnRefreshFunctions = function () {
-  window.startRefreshTimeout();
+IITC.chat._stopRefresh = function () {
+  if (refreshTimeout) clearTimeout(refreshTimeout);
+};
 
-  if (IITC.idle.isIdle()) {
-    IITC.statusbar.map.update();
-    return;
-  }
+// calls each function of the refresh, and schedules the next refresh
+const refresh = function () {
+  IITC.chat.scheduleRefresh();
 
-  window.requests._lastRefreshTime = new Date().getTime();
+  if (IITC.idle.isIdle()) return;
 
-  $.each(window.requests._onRefreshFunctions, function (ind, f) {
+  lastRefreshTime = new Date().getTime();
+
+  $.each(IITC.chat._refreshFunctions, function (ind, f) {
     f();
   });
 };
 
 /**
- * Adds a function to the list of functions to be called on each automatic refresh.
+ * Starts the refresh of the chat, and refreshes it soon after the map moves
+ * or the user is active again after idle mode
  *
- * @function window.requests.addRefreshFunction
- * @param {Function} f - The function to add to the refresh process.
+ * @memberof IITC.chat
+ * @private
  */
-window.requests.addRefreshFunction = function (f) {
-  window.requests._onRefreshFunctions.push(f);
+IITC.chat._setupRefresh = function () {
+  window.map.on('movestart', () => IITC.chat._stopRefresh());
+  window.map.on('moveend', () => IITC.chat.scheduleRefresh(window.ON_MOVE_REFRESH * 1000));
+
+  IITC.hooks.on('idleResume', () => {
+    IITC.chat.scheduleRefresh(window.ON_MOVE_REFRESH * 1000);
+  });
+
+  // start the refresh with a small delay, so the first chat request happens quickly
+  // the delay also merges it with the refresh after the map loads and fires moveend
+  IITC.chat.scheduleRefresh(window.ON_MOVE_REFRESH * 1000);
 };

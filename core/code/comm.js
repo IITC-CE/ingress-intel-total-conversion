@@ -287,7 +287,7 @@ function sendChatMessage(tab, msg) {
     data,
     (response) => {
       if (response.error) alert(errMsg);
-      window.startRefreshTimeout(0.1 * 1000); // only comm uses the refresh timer stuff, so a perfect way of forcing an early refresh after a send message
+      IITC.chat.scheduleRefresh(0.1 * 1000); // only comm uses the refresh timer stuff, so a perfect way of forcing an early refresh after a send message
     },
     () => {
       alert(errMsg);

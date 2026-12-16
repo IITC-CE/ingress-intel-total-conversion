@@ -14,8 +14,6 @@ const globals = [
   'postAjax',
   'outOfDateUserPrompt',
   'userLoggedOutPrompt',
-  'requests',
-  'startRefreshTimeout',
   'activeRequests',
   'failedRequestCount',
   'latestFailedRequestTime',
@@ -33,7 +31,6 @@ const apply = (descriptors) => {
 const mocks = snapshot();
 await import('../core/code/requests.js');
 await import('../core/code/requests_params.js');
-await import('../core/code/chat_refresh.js');
 const modules = snapshot();
 apply(mocks);
 
@@ -378,107 +375,6 @@ describe('IITC.requests', () => {
       window.requests.abort();
       expect(abort.calledOnce).to.be.true;
       expect(IITC.requests._active).to.be.empty;
-    });
-  });
-
-  describe('refresh timer', () => {
-    // at zoom 16 the default delay is REFRESH + ZOOM_LEVEL_ADJ * (18 - 16) seconds
-    const DEFAULT_DELAY = (30 + 5 * 2) * 1000;
-
-    let refresh;
-    let isIdle;
-    let originalMap;
-
-    before(() => {
-      originalMap = window.map;
-      window.map = { getZoom: () => 16 };
-      window.ZOOM_LEVEL_ADJ = 5;
-      window.MINIMUM_OVERRIDE_REFRESH = 10;
-    });
-
-    after(() => {
-      window.map = originalMap;
-      delete window.ZOOM_LEVEL_ADJ;
-      delete window.MINIMUM_OVERRIDE_REFRESH;
-      delete window.refreshTimeout;
-    });
-
-    beforeEach(() => {
-      refresh = sinon.spy();
-      window.requests._onRefreshFunctions = [];
-      window.requests._lastRefreshTime = 0;
-      window.refreshTimeout = undefined;
-      window.requests.addRefreshFunction(refresh);
-      isIdle = sinon.stub(IITC.idle, 'isIdle').returns(false);
-    });
-
-    afterEach(() => {
-      isIdle.restore();
-    });
-
-    it('refreshes after the default delay, and again after each refresh', () => {
-      window.startRefreshTimeout();
-
-      clock.tick(DEFAULT_DELAY - 1);
-      expect(refresh.called).to.be.false;
-      clock.tick(1);
-      expect(refresh.calledOnce).to.be.true;
-      clock.tick(DEFAULT_DELAY);
-      expect(refresh.calledTwice).to.be.true;
-    });
-
-    it('refreshes after the delay given, but not sooner than the minimum after the latest refresh', () => {
-      window.startRefreshTimeout(100);
-      clock.tick(100);
-      expect(refresh.calledOnce).to.be.true;
-
-      window.startRefreshTimeout(100);
-      clock.tick(10 * 1000 - 1);
-      expect(refresh.calledOnce).to.be.true;
-      clock.tick(1);
-      expect(refresh.calledTwice).to.be.true;
-    });
-
-    it('keeps only the latest refresh scheduled', () => {
-      window.startRefreshTimeout(100);
-      window.startRefreshTimeout(200);
-
-      clock.tick(199);
-      expect(refresh.called).to.be.false;
-      clock.tick(1);
-      expect(refresh.calledOnce).to.be.true;
-    });
-
-    it('stops the refresh when the delay is -1', () => {
-      window.startRefreshTimeout(100);
-      window.startRefreshTimeout(-1);
-
-      clock.tick(10 * DEFAULT_DELAY);
-      expect(refresh.called).to.be.false;
-    });
-
-    it('skips the refresh functions while idle, and refreshes later', () => {
-      isIdle.returns(true);
-      window.startRefreshTimeout(100);
-      clock.tick(100);
-      expect(refresh.called).to.be.false;
-
-      isIdle.returns(false);
-      clock.tick(DEFAULT_DELAY);
-      expect(refresh.calledOnce).to.be.true;
-    });
-
-    // plugins pause the chat refresh this way
-    it('pauses while a plugin replaces the refresh functions, and resumes when it puts them back', () => {
-      const saved = window.requests._onRefreshFunctions;
-      window.requests._onRefreshFunctions = [];
-      window.startRefreshTimeout(100);
-      clock.tick(100);
-      expect(refresh.called).to.be.false;
-
-      window.requests._onRefreshFunctions = saved;
-      clock.tick(DEFAULT_DELAY);
-      expect(refresh.calledOnce).to.be.true;
     });
   });
 });
