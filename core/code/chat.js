@@ -269,7 +269,7 @@ chat.chooseTab = (tab) => {
   document.querySelector('#chatcontrols .active')?.classList.remove('active');
   document.querySelector(`#chatcontrols a[data-channel='${tab}']`)?.classList.add('active');
 
-  if (tab !== oldTab) window.startRefreshTimeout(0.1 * 1000); // only chat uses the refresh timer stuff, so a perfect way of forcing an early refresh after a tab change
+  if (tab !== oldTab) chat.scheduleRefresh(0.1 * 1000); // only chat uses the refresh timer stuff, so a perfect way of forcing an early refresh after a tab change
 
   document.querySelectorAll('#chat > div').forEach((div) => {
     div.style.display = 'none';
@@ -587,7 +587,8 @@ chat.setup = () => {
   chat.setupTime();
   chat.setupPosting();
 
-  window.requests.addRefreshFunction(chat.request);
+  chat._refreshFunctions.push(chat.request);
+  chat._setupRefresh();
 
   const cls = window.PLAYER.team === 'RESISTANCE' ? 'res' : 'enl';
   document.querySelector('#chatinput mark').classList.add(cls);

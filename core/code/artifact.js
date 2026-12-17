@@ -55,7 +55,7 @@ window.artifact.requestData = function () {
   if (IITC.idle.isIdle()) {
     window.artifact.idle = true;
   } else {
-    window.postAjax('getArtifactPortals', {}, window.artifact.handleSuccess, window.artifact.handleFailure);
+    IITC.requests.post('getArtifactPortals', {}).then(window.artifact.handleSuccess, window.artifact.handleFailure);
   }
 };
 

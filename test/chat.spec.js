@@ -10,6 +10,7 @@ await import('../core/code/utils.js');
 await import('../core/code/comm.js');
 await import('../core/code/statusbar.js');
 await import('../core/code/chat.js');
+await import('../core/code/chat_refresh.js');
 
 const chat = window.chat;
 
@@ -171,6 +172,16 @@ describe('chat legacy helpers', () => {
 });
 
 describe('chat.setupTabs / chooseTab', () => {
+  let scheduleRefresh;
+
+  beforeEach(() => {
+    scheduleRefresh = sinon.stub(IITC.chat, 'scheduleRefresh');
+  });
+
+  afterEach(() => {
+    scheduleRefresh.restore();
+  });
+
   before(() => {
     document.body.innerHTML = '<div id="chatcontrols"></div><div id="chat"></div><div id="chatinput"><mark></mark></div>';
     chat.channels.length = 0;
@@ -228,8 +239,10 @@ describe('chat.setupTabs / chooseTab', () => {
     }
   });
 
-  it('chooseTab activates the tab, stores it and updates the input prompt', () => {
+  it('chooseTab activates the tab, stores it, updates the input prompt and refreshes soon', () => {
     chat.chooseTab('faction');
+
+    expect(scheduleRefresh.calledOnceWith(100)).to.be.true;
 
     expect(chat.getActive()).to.equal('faction');
     expect(localStorage['iitc-chat-tab']).to.equal('faction');

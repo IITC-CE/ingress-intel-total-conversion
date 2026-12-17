@@ -288,7 +288,7 @@ function boot() {
   window.setupDialogs();
   checkingIntelURL();
   setupIngressMarkers();
-  window.extractFromStock();
+  IITC.requests._setup();
   IITC.idle._setup();
   IITC.map.tiles.setupParams();
   IITC.map.setup();

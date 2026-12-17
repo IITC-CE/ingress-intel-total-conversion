@@ -206,11 +206,11 @@ IITC.statusbar.map = {
         progressPercent: mapStatus?.progress !== undefined && mapStatus.progress !== -1 ? Math.floor(mapStatus.progress * 100) : null,
       },
       requests: {
-        active: window.activeRequests.length,
-        failed: window.failedRequestCount,
+        active: IITC.requests._active.length,
+        failed: IITC.requests._failedCount,
         // Pre-calculate boolean flags for conditional rendering
-        hasActive: window.activeRequests.length > 0,
-        hasFailed: window.failedRequestCount > 0,
+        hasActive: IITC.requests._active.length > 0,
+        hasFailed: IITC.requests._failedCount > 0,
       },
     };
   },

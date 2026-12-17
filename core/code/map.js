@@ -313,7 +313,7 @@ IITC.map.options = {
  * Important functionalities:
  * - Adds dummy divs to Leaflet control areas to accommodate IITC UI elements.
  * - Creates and adds base layers and overlays to the map.
- * - Configures event listeners for map movements, including aborting pending requests and refreshing map data.
+ * - Resets the idle timer when the map moves, and creates the map data requester.
  * - Manages cookies for map position and zoom level.
  * - Handles the 'iitcLoaded' hook to set the initial map view and evaluate URL parameters for portal selection.
  *
@@ -414,31 +414,12 @@ IITC.map.setup = function () {
 
   window.map = map;
 
-  // map update status handling & update map hooks
-  // ensures order of calls
-  map.on('movestart', function () {
-    window.requests.abort();
-    window.startRefreshTimeout(-1);
-  });
-  map.on('moveend', function () {
-    window.startRefreshTimeout(window.ON_MOVE_REFRESH * 1000);
-  });
-
   // set a 'moveend' handler for the map to clear idle state. e.g. after mobile 'my location' is used.
   // possibly some cases when resizing desktop browser too
   map.on('moveend', IITC.idle.reset);
 
-  IITC.hooks.on('idleResume', () => {
-    window.startRefreshTimeout(window.ON_MOVE_REFRESH * 1000);
-  });
-
   // create the map data requester
   IITC.map.request = new IITC.map.Request();
-
-  // start the refresh process with a small timeout, so the first data request happens quickly
-  // (the code originally called the request function directly, and triggered a normal delay for the next refresh.
-  //  however, the moveend/zoomend gets triggered on map load, causing a duplicate refresh. this helps prevent that
-  window.startRefreshTimeout(window.ON_MOVE_REFRESH * 1000);
 };
 
 IITC.map.initialize = function () {

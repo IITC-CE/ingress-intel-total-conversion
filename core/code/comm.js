@@ -282,12 +282,10 @@ function sendChatMessage(tab, msg) {
 
   const errMsg = `Your message could not be delivered. You can copy&paste it here and try again if you want:\n\n${msg}`;
 
-  window.postAjax(
-    'sendPlext',
-    data,
+  IITC.requests.post('sendPlext', data).then(
     (response) => {
       if (response.error) alert(errMsg);
-      window.startRefreshTimeout(0.1 * 1000); // only comm uses the refresh timer stuff, so a perfect way of forcing an early refresh after a send message
+      IITC.chat.scheduleRefresh(0.1 * 1000); // only comm uses the refresh timer stuff, so a perfect way of forcing an early refresh after a send message
     },
     () => {
       alert(errMsg);
@@ -386,6 +384,8 @@ function _genPostData(channel, getOlderMsgs, ...args) {
 }
 
 const _requestRunning = {};
+// the abort controller of the latest request of each channel
+const _requests = {};
 
 /**
  * Requests chat messages.
@@ -397,14 +397,18 @@ const _requestRunning = {};
  */
 function requestChannel(channel, getOlderMsgs, isRetry) {
   if (_requestRunning[channel] && !isRetry) return;
-  if (IITC.idle.isIdle()) return IITC.statusbar.map.update();
+  if (IITC.idle.isIdle()) {
+    // a retry comes here while the first request still marks the channel as running
+    _requestRunning[channel] = false;
+    return;
+  }
   _requestRunning[channel] = true;
   document.querySelector(`#chatcontrols a[data-channel='${channel}']`)?.classList.add('loading');
 
   const d = IITC.comm._genPostData(channel, getOlderMsgs);
-  window.postAjax(
-    'getPlexts',
-    d,
+  const controller = new AbortController();
+  _requests[channel] = controller;
+  IITC.requests.post('getPlexts', d, { signal: controller.signal }).then(
     (data) => {
       _handleChannel(channel, data, getOlderMsgs, d.ascendingTimestampOrder);
     },
@@ -412,11 +416,22 @@ function requestChannel(channel, getOlderMsgs, isRetry) {
       ? () => {
           _requestRunning[channel] = false;
         }
-      : (_, textStatus) => {
-          if (textStatus === 'abort') _requestRunning[channel] = false;
+      : (error) => {
+          if (error?.reason === 'abort') _requestRunning[channel] = false;
           else IITC.comm.requestChannel(channel, getOlderMsgs, true);
         }
   );
+}
+
+/**
+ * Aborts the chat requests that run now
+ * The chat requests the messages of the map view, thus a request for an old view is of no use
+ *
+ * @memberof IITC.comm
+ * @private
+ */
+function _abortRequests() {
+  Object.values(_requests).forEach((controller) => controller.abort());
 }
 
 /**
@@ -434,7 +449,7 @@ function _handleChannel(channel, data, olderMsgs, ascendingTimestampOrder) {
   document.querySelector(`#chatcontrols a[data-channel='${channel}']`)?.classList.remove('loading');
 
   if (!data || !data.result) {
-    window.failedRequestCount++;
+    IITC.requests._countFailure();
     return log.warn(`${channel} comm error. Waiting for next auto-refresh.`);
   }
 
@@ -943,4 +958,6 @@ IITC.comm = {
   _genPostData,
   _updateOldNewHash,
   _writeDataToHash,
+  // the chat refresh calls it when the map moves
+  _abortRequests,
 };
