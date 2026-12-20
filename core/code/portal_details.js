@@ -93,9 +93,7 @@ const handleResponseFailure = function (deferred, guid, data) {
 };
 
 const doRequest = function (deferred, guid, prefetch) {
-  window.postAjax(
-    'getPortalDetails',
-    { guid: guid },
+  IITC.requests.post('getPortalDetails', { guid: guid }).then(
     function (data) {
       handleResponseSuccess(deferred, guid, data, prefetch);
     },

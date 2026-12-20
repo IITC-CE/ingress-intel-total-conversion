@@ -28,23 +28,30 @@ const pressKey = (element, key) => {
 
 // globals the specs replace and put back after each test: sinon stubs only functions that already exist
 const replaced = [
-  [window, ['dialog', 'postAjax', 'setupPlayerStat', 'PLAYER']],
+  [window, ['dialog', 'setupPlayerStat', 'PLAYER']],
+  [IITC, ['requests']],
   [$.fn, ['dialog']],
 ];
+
+// a request of IITC.requests.post that keeps its callbacks, so a test answers it
+const fakeRequest = () => {
+  const request = {};
+  request.then = (onSuccess, onFailure) => Object.assign(request, { onSuccess, onFailure });
+  return request;
+};
 
 describe('passcode redeeming', () => {
   let found;
   let dialog;
   let input;
-  let postAjax;
+  let post;
 
   // the server answers the passcode typed in the field, which the agent has cleared by then
   const respond = (data) => {
     input.value = 'code1';
     pressKey(input, 'Enter');
     input.value = '';
-    const request = postAjax.lastCall;
-    request.args[2](data, 'success', request.returnValue);
+    post.lastCall.returnValue.onSuccess(data);
   };
 
   before(() => {
@@ -55,7 +62,8 @@ describe('passcode redeeming', () => {
   beforeEach(() => {
     localStorage.clear();
     dialog = window.dialog = sinon.stub().callsFake(() => $('<div>'));
-    postAjax = window.postAjax = sinon.stub().callsFake(() => ({}));
+    post = sinon.stub().callsFake(fakeRequest);
+    IITC.requests = { post };
     document.body.insertAdjacentHTML('beforeend', '<input id="redeem" type="text">');
     input = document.getElementById('redeem');
     window.setupRedeem();
@@ -302,9 +310,9 @@ describe('passcode redeeming', () => {
       input.value = 'code\u200b1\t';
       pressKey(input, 'Enter');
 
-      expect(postAjax.calledOnce).to.be.true;
-      expect(postAjax.firstCall.args[0]).to.equal('redeemReward');
-      expect(postAjax.firstCall.args[1]).to.deep.equal({ passcode: 'code1' });
+      expect(post.calledOnce).to.be.true;
+      expect(post.firstCall.args[0]).to.equal('redeemReward');
+      expect(post.firstCall.args[1]).to.deep.equal({ passcode: 'code1' });
     });
 
     it('sends nothing on another key, on the Enter that confirms an IME composition or with no passcode', () => {
@@ -315,14 +323,14 @@ describe('passcode redeeming', () => {
       input.value = '\u200b';
       pressKey(input, 'Enter');
 
-      expect(postAjax.called).to.be.false;
+      expect(post.called).to.be.false;
     });
 
     it('tells why the request failed', () => {
-      const fail = (response) => {
+      const fail = (error) => {
         input.value = 'code1';
         pressKey(input, 'Enter');
-        postAjax.lastCall.args[3](response);
+        post.lastCall.returnValue.onFailure(error);
         return dialog.lastCall.args[0];
       };
 
@@ -332,8 +340,8 @@ describe('passcode redeeming', () => {
       });
       expect(fail({ status: 418 }).html).to.equal('<strong>The HTTP request failed.</strong> The server indicated an error. (HTTP 418)');
       expect(fail({ status: 0 }).html).to.equal('<strong>The HTTP request failed.</strong> No status code was returned.');
-      // a request postAjax blocks has no response
-      expect(fail(null).html).to.equal('<strong>The HTTP request failed.</strong> No status code was returned.');
+      // an error that is not a RequestError has no status
+      expect(fail(new TypeError()).html).to.equal('<strong>The HTTP request failed.</strong> No status code was returned.');
 
       window.REDEEM_STATUSES[418] = 'Not a teapot.';
       try {

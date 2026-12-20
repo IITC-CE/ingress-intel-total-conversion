@@ -12,6 +12,8 @@ IITC.map.Request = function () {
   this.debugTiles = new IITC.map.DebugTiles();
 
   this.activeRequestCount = 0;
+  // the requests sent and not ended yet: their tiles, and the controller that aborts them
+  this.tileRequests = new Set();
   this.requestedTiles = {};
 
   this.renderQueue = [];
@@ -354,6 +356,8 @@ IITC.map.Request.prototype.refresh = function () {
     this.queuedTiles[qk] = qk;
   }
 
+  this.abortUnneededRequests();
+
   this.setStatus('loading', undefined, -1);
 
   // technically a request hasn't actually finished - however, displayed portal data has been refreshed
@@ -483,18 +487,52 @@ IITC.map.Request.prototype.sendTileRequest = function (tiles) {
   const data = { tileKeys: tilesList };
 
   this.activeRequestCount += 1;
+  const request = { tiles, controller: new AbortController() };
+  this.tileRequests.add(request);
 
-  // NOTE: don't add the request with window.request.add, as we don't want the abort handling to apply to map data any more
-  window.postAjax(
-    'getEntities',
-    data,
+  IITC.requests.post('getEntities', data, { signal: request.controller.signal }).then(
     (data) => {
+      this.tileRequests.delete(request);
       this.handleResponse(data, tiles, true);
-    }, // request successful callback
-    () => {
-      this.handleResponse(undefined, tiles, false);
-    } // request failed callback
+    },
+    (error) => {
+      this.tileRequests.delete(request);
+      if (error.reason === 'abort') this.handleAbort(tiles);
+      else this.handleResponse(undefined, tiles, false);
+    }
   );
+};
+
+/**
+ * Aborts the requests that have no tile of the current view
+ * Thus the requests for the tiles of the view do not wait for them
+ *
+ * @function
+ * @memberof IITC.map.Request
+ */
+IITC.map.Request.prototype.abortUnneededRequests = function () {
+  for (const request of this.tileRequests) {
+    if (!request.tiles.some((id) => id in this.queuedTiles)) request.controller.abort();
+  }
+};
+
+/**
+ * Handles an aborted request. Its tiles can be requested again, and the abort does not count as an error
+ *
+ * @function
+ * @memberof IITC.map.Request
+ * @param {Array} tiles - The tile identifiers of the request
+ */
+IITC.map.Request.prototype.handleAbort = function (tiles) {
+  this.activeRequestCount -= 1;
+  for (const id of tiles) {
+    delete this.requestedTiles[id];
+  }
+
+  // a request can be aborted from outside, while the view still needs its tiles
+  if (!this.renderQueuePaused && tiles.some((id) => id in this.queuedTiles)) {
+    this.delayProcessRequestQueue(this.DOWNLOAD_DELAY);
+  }
 };
 
 /**
@@ -616,7 +654,7 @@ IITC.map.Request.prototype.handleResponse = function (data, tiles, success) {
         this.cache?.store(id, val);
 
         // if this tile was in the render list, render it
-        // (requests aren't aborted when new requests are started, so it's entirely possible we don't want to render it!)
+        // (a request is not aborted while the view needs one of its tiles, so it can bring tiles the view does not need)
         if (id in this.queuedTiles) {
           this.pushRenderQueue(id, val, 'ok');
 
@@ -685,7 +723,9 @@ IITC.map.Request.prototype.handleResponse = function (data, tiles, success) {
     delete this.requestedTiles[id];
   }
 
-  this.delayProcessRequestQueue(nextQueueDelay);
+  // a request can end while the map moves
+  // the refresh after the move starts the queue again, with the tiles of the new view
+  if (!this.renderQueuePaused) this.delayProcessRequestQueue(nextQueueDelay);
 };
 
 /**

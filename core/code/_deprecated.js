@@ -380,3 +380,141 @@ window.addResumeFunction = (f) => {
     f();
   });
 };
+
+/**
+ * Displays a dialog prompt to the user when the IITC version is out of date
+ * Blocks all requests while the dialog is open
+ *
+ * @deprecated
+ * @function outOfDateUserPrompt
+ */
+window.outOfDateUserPrompt = () => IITC.requests._showPrompt('outOfDate');
+
+/**
+ * Displays a dialog prompt to the user when they appear to be logged out
+ * Blocks all requests while the dialog is open
+ *
+ * @deprecated
+ * @function userLoggedOutPrompt
+ */
+window.userLoggedOutPrompt = () => IITC.requests._showPrompt('loggedOut');
+
+/**
+ * Tracks the active requests and keeps the functions of the chat refresh
+ *
+ * @deprecated
+ * @namespace window.requests
+ */
+window.requests = {
+  /**
+   * @deprecated
+   * @function window.requests.add
+   * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object
+   */
+  add: (ajax) => IITC.requests._add(ajax),
+
+  /**
+   * @deprecated
+   * @function window.requests.remove
+   * @param {jqXHR} ajax - The jQuery wrapped XMLHttpRequest object
+   */
+  remove: (ajax) => IITC.requests._remove(ajax),
+
+  /**
+   * @deprecated
+   * @function window.requests.abort
+   */
+  abort: () => IITC.requests._abortAll(),
+
+  /**
+   * Adds a function to call on each refresh of the chat
+   *
+   * @deprecated
+   * @function window.requests.addRefreshFunction
+   * @param {Function} f - The function to add
+   */
+  addRefreshFunction: (f) => {
+    IITC.chat._refreshFunctions.push(f);
+  },
+
+  // a plugin can replace this list with an empty one to pause the chat refresh
+  get _onRefreshFunctions() {
+    return IITC.chat._refreshFunctions;
+  },
+  set _onRefreshFunctions(functions) {
+    IITC.chat._refreshFunctions = functions;
+  },
+};
+
+/**
+ * Schedules the next refresh of the chat, or stops the refresh when the delay is -1
+ *
+ * @deprecated use `IITC.chat.scheduleRefresh(delay)` instead, and `IITC.chat.pauseRefresh()` to stop the refresh
+ * @function startRefreshTimeout
+ * @param {number} [override] - Delay in milliseconds for the next refresh
+ */
+window.startRefreshTimeout = (override) => {
+  if (override === -1) IITC.chat._stopRefresh();
+  else IITC.chat.scheduleRefresh(override);
+};
+
+/**
+ * Sends a request to the Intel API, and calls the callbacks with the arguments of a jQuery AJAX request
+ *
+ * @deprecated use `IITC.requests.post(action, data)` instead, it returns a Promise
+ * @function postAjax
+ * @param {string} action - The last part of the URL, after `/r/`
+ * @param {Object} data - The data to send as JSON
+ * @param {Function} successCallback - Called with the response, `'success'` and the request
+ * @param {Function} [errorCallback] - Called with the request, the text status and the error
+ * @returns {Object|undefined} The request, with `abort()`. Undefined when a prompt blocks all requests
+ */
+window.postAjax = (action, data, successCallback, errorCallback) => {
+  const controller = new AbortController();
+  // stands in for the jqXHR the callbacks got
+  const request = {
+    status: 0,
+    statusText: '',
+    responseText: '',
+    abort: () => controller.abort(),
+  };
+  const blocked = IITC.requests._blocked;
+
+  IITC.requests._postWithResponse(action, data, { signal: controller.signal }).then(
+    (response) => {
+      request.status = response.status;
+      // as jQuery, the text status stands in for a status text the response does not have
+      request.statusText = response.statusText || 'success';
+      request.responseText = response.responseText;
+      successCallback(response.data, 'success', request);
+    },
+    (error) => {
+      if (!(error instanceof IITC.requests.RequestError)) throw error;
+      if (!errorCallback) return;
+
+      if (error.reason === 'blocked') {
+        errorCallback(null, undefined, 'window.blockOutOfDateRequests is set');
+        return;
+      }
+
+      let textStatus = error.reason;
+      let errorThrown = error.cause;
+      if (error.reason === 'out of date') {
+        textStatus = 'success';
+        errorThrown = "data.error == 'out of date'";
+      } else if (error.reason === 'error') {
+        errorThrown = error.statusText;
+      } else if (error.reason === 'abort') {
+        errorThrown = 'abort';
+      }
+
+      request.status = error.status;
+      // as jQuery, the text status stands in for a status text the response does not have
+      request.statusText = error.statusText || textStatus;
+      request.responseText = error.responseText;
+      errorCallback(request, textStatus, errorThrown);
+    }
+  );
+
+  return blocked ? undefined : request;
+};

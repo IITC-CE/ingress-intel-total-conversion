@@ -1,4 +1,4 @@
-/* global log -- eslint */
+/* global IITC, log -- eslint */
 
 /**
  * @file Contains functions related to updating and displaying the current MindUnit scores in the game.
@@ -18,10 +18,8 @@
  */
 window.updateGameScore = function (data) {
   if (!data) {
-    // move the postAjax call onto a very short timer. this way, if it throws an exception, it won't prevent IITC booting
-    setTimeout(function () {
-      window.postAjax('getGameScore', {}, window.updateGameScore);
-    }, 1);
+    // a failed request leaves the score as it is
+    IITC.requests.post('getGameScore', {}).then(window.updateGameScore, () => {});
     return;
   }
 

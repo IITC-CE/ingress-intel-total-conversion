@@ -734,13 +734,6 @@ window.TEAM_CODE_MAC = window.TEAM_CODES[window.TEAM_MAC];
  */
 
 /**
- * Stores the id of the timeout that kicks off the next refresh (ie value returned by ``setTimeout()``)
- * @type {number|undefined}
- * @memberof storage_variables
- */
-window.refreshTimeout = undefined;
-
-/**
  * Stores the GUID of the selected portal, or is `null` if there is none.
  * @type {string|null}
  * @memberof storage_variables
