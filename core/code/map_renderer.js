@@ -63,8 +63,6 @@ IITC.map.Renderer.prototype.startRenderPass = function (bounds) {
   this.seenPortalsGuid = {};
   this.seenLinksGuid = {};
   this.seenFieldsGuid = {};
-  // newest timestamp of the placeholders made in this pass, by portal guid and team
-  this.seenPlaceholders = new Map();
 
   // we pad the bounds used for clearing a litle bit, as entities are sometimes returned outside of their specified tile boundaries
   // this will just avoid a few entity removals at start of render when they'll just be added again
@@ -350,12 +348,6 @@ IITC.map.Renderer.prototype.createPlaceholderPortalEntity = function (guid, latE
 
   // zero will mean any other source of portal data will have a higher timestamp
   timestamp = timestamp || 0;
-
-  // links and fields share their ends, and every tile they cross sends them again: a placeholder already
-  // made in this pass for the same team and data at least as recent brings nothing new
-  const key = `${guid}|${team}`;
-  if (this.seenPlaceholders.get(key) >= timestamp && guid in window.portals) return;
-  this.seenPlaceholders.set(key, timestamp);
 
   const ent = [
     guid, // ent[0] = guid

@@ -291,35 +291,7 @@ describe('IITC.map.Renderer entities sent by several tiles', () => {
     expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100', 'a|E|200', 'b|E|200']);
   });
 
-  it('makes a shared end again for another team', () => {
-    renderer.processGameEntities([link('l1', 100, 'E', 'a', 'b'), link('l2', 100, 'R', 'a', 'c')], 'extended');
-
-    expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100', 'a|R|100', 'c|R|100']);
-  });
-
-  it('skips a field corner that a link of the same team already made', () => {
-    renderer.processGameEntities([link('l1', 100, 'E', 'a', 'b'), field('f1', 100, 'E', ['a', 'b', 'c'])], 'extended');
-
-    // fields come first in a batch, so here they make the corners with timestamp 0 and the link ends follow
-    expect(placeholders).to.deep.equal(['a|E|0', 'b|E|0', 'c|E|0', 'a|E|100', 'b|E|100']);
-
-    startPass();
-    placeholders = [];
-    renderer.processGameEntities([link('l1', 100, 'E', 'a', 'b')], 'extended');
-    renderer.processGameEntities([field('f1', 100, 'E', ['a', 'b', 'c'])], 'extended');
-
-    expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100', 'c|E|0']);
-  });
-
-  it('makes a placeholder again for a portal deleted earlier in the pass', () => {
-    renderer.processGameEntities([link('l1', 100, 'E', 'a', 'b')], 'extended');
-    delete window.portals.a;
-    renderer.processGameEntities([link('l2', 100, 'E', 'a', 'c')], 'extended');
-
-    expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100', 'a|E|100', 'c|E|100']);
-  });
-
-  it('handles every link and placeholder again in the next pass, so their portals count as seen', () => {
+  it('handles every link again in the next pass, so their portals count as seen', () => {
     const l = link('l1', 100, 'E', 'a', 'b');
     renderer.processGameEntities([l, l], 'extended');
 
