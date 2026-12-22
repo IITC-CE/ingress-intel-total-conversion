@@ -9,6 +9,9 @@
  * The items are the entries of the response as the server sends them.
  * Each call gets its own copy of the items, so a plugin can change its copy.
  *
+ * The deprecated `window.postAjax` also uses this cache
+ * for `getInventory` with `{ lastQueryTimestamp: 0 }` and for `getHasActiveSubscription`.
+ *
  * @memberof IITC
  * @namespace inventory
  */
@@ -17,7 +20,7 @@ IITC.inventory = {};
 // the shortest time between two inventory requests, in milliseconds
 const MIN_INTERVAL = 5 * 60 * 1000;
 
-// the latest answer with items: { responseText, time }
+// the latest answer with items: { status, statusText, responseText, time, isEmpty }
 let cached = null;
 // the latest answer to an inventory request, also one with no items
 let latest = null;
@@ -103,6 +106,36 @@ IITC.inventory.getCached = () => {
   return { items: parse(cached).result, time: cached.time };
 };
 
+/**
+ * Answers an inventory request of `window.postAjax` from the cache
+ *
+ * For `getInventory`, it sends no request less than five minutes after the previous answer.
+ * It then answers with the latest answer, or with the latest inventory when that answer has an empty list.
+ * It does not ask for the subscription first.
+ *
+ * @memberof IITC.inventory
+ * @private
+ * @param {string} action - The last part of the URL, after `/r/`
+ * @param {Object} data - The data of the request
+ * @param {Object} [options]
+ * @param {AbortSignal} [options.signal] - Aborts the request for this call only
+ * @returns {Promise<{data: Object, status: number, statusText: string, responseText: string}>|null}
+ *   The answer, as {@link IITC.requests._postWithResponse} gives it, with a copy of the data.
+ *   Null for other requests
+ */
+IITC.inventory._postWithResponse = (action, data, { signal } = {}) => {
+  if (action === 'getHasActiveSubscription') {
+    return withSignal(requestSubscription(), signal).then(copy);
+  }
+
+  const isFullInventory = action === 'getInventory' && data?.lastQueryTimestamp === 0 && Object.keys(data).length === 1;
+  if (!isFullInventory) return null;
+
+  const request = loading || !isTooSoon() ? requestInventory() : Promise.resolve();
+  // an empty list means the server limits the requests, so the latest inventory is better
+  return withSignal(request, signal).then(() => copy(latest.isEmpty && cached ? cached : latest));
+};
+
 // tells whether the previous inventory answer came less than five minutes ago
 const isTooSoon = () => latest !== null && Date.now() - latest.time < MIN_INTERVAL;
 
@@ -123,12 +156,14 @@ const requestInventory = () => {
   loading ??= IITC.requests
     ._postWithResponse('getInventory', { lastQueryTimestamp: 0 })
     .then((response) => {
-      latest = { responseText: response.responseText, time: Date.now() };
-
       // an inventory is never empty in practice
       // the server sends an empty list when it limits the requests
       const items = response.data?.result;
-      if (Array.isArray(items) && items.length > 0) {
+      const isEmpty = Array.isArray(items) && items.length === 0;
+      const { status, statusText, responseText } = response;
+      latest = { status, statusText, responseText, time: Date.now(), isEmpty };
+
+      if (Array.isArray(items) && !isEmpty) {
         cached = latest;
         IITC.hooks.fire('inventoryLoaded');
       }
@@ -142,3 +177,21 @@ const requestInventory = () => {
 
 // reads the data of an answer again, so each call gets its own copy
 const parse = (answer) => (answer.responseText ? JSON.parse(answer.responseText) : undefined);
+
+// makes an answer of IITC.requests._postWithResponse with a copy of the data
+const copy = (answer) => {
+  const { status, statusText, responseText } = answer;
+  return { data: parse(answer), status, statusText, responseText };
+};
+
+// gives the result of a shared request, or rejects when the signal aborts this call
+const withSignal = (promise, signal) => {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new IITC.requests.RequestError('abort'));
+    signal.addEventListener('abort', abort);
+    // the handlers go on the shared request first, so its failure is always handled
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    if (signal.aborted) abort();
+  });
+};

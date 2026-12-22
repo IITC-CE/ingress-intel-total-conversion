@@ -5,11 +5,24 @@ import sinon from 'sinon';
 /* global IITC, setImmediate */
 /* eslint-disable no-unused-expressions */
 
+await import('../core/code/_deprecated.js');
+
 const MINUTE = 60 * 1000;
 
 // each test loads the module again, so it starts with no inventory and no subscription
 let loads = 0;
 const loadModule = () => import(`../core/code/inventory.js?test=${++loads}`);
+
+// stands in for IITC.requests.RequestError, with the fields window.postAjax reads
+class RequestError extends Error {
+  constructor(reason) {
+    super(`Request failed: ${reason}`);
+    this.reason = reason;
+    this.status = 0;
+    this.statusText = '';
+    this.responseText = '';
+  }
+}
 
 // a request of IITC.requests._postWithResponse that the test answers
 const pending = [];
@@ -49,7 +62,7 @@ describe('IITC.inventory', () => {
     requests = IITC.requests;
     pending.length = 0;
     post = sinon.stub().callsFake(fakePost);
-    IITC.requests = { _postWithResponse: post };
+    IITC.requests = { _postWithResponse: post, RequestError, _blocked: false };
     now = 1000000;
     sinon.stub(Date, 'now').callsFake(() => now);
     await loadModule();
@@ -240,6 +253,155 @@ describe('IITC.inventory', () => {
       get();
       await flush();
       expect(post.thirdCall.args[0]).to.equal('getInventory');
+    });
+  });
+
+  // the deprecated call that plugins use
+  describe('window.postAjax', () => {
+    // sends a request with window.postAjax, and keeps the arguments of the callback it calls
+    const postAjax = (action, data) => {
+      const result = {};
+      result.request = window.postAjax(
+        action,
+        data,
+        (...args) => (result.success = args),
+        (...args) => (result.error = args)
+      );
+      return result;
+    };
+
+    it('sends the inventory request without the subscription request', async () => {
+      const result = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      expect(post.calledOnce).to.be.true;
+      expect(post.firstCall.args[0]).to.equal('getInventory');
+
+      await answer({ result: ITEMS });
+      expect(result.success).to.deep.equal([{ result: ITEMS }, 'success', result.request]);
+      expect(IITC.inventory.getCached().items).to.deep.equal(ITEMS);
+    });
+
+    it('answers from the cache within five minutes of the previous answer', async () => {
+      await loadInventory();
+      now += 4 * MINUTE;
+
+      const result = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await flush();
+      expect(post.calledTwice).to.be.true;
+      expect(result.success[0]).to.deep.equal({ result: ITEMS });
+      expect(result.request.status).to.equal(200);
+
+      // the callback gets its own copy
+      result.success[0].result.length = 0;
+      expect(IITC.inventory.getCached().items).to.deep.equal(ITEMS);
+    });
+
+    it('shares a request in progress with get', async () => {
+      const first = get();
+      await flush();
+      await answer({ result: true });
+      const second = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await answer({ result: ITEMS });
+
+      expect(post.calledTwice).to.be.true;
+      expect(first.value.items).to.deep.equal(ITEMS);
+      expect(second.success[0]).to.deep.equal({ result: ITEMS });
+    });
+
+    it('gives the previous inventory when the server answers with no items', async () => {
+      await loadInventory();
+      now += 6 * MINUTE;
+
+      const result = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await answer({ result: [] });
+      expect(result.success[0]).to.deep.equal({ result: ITEMS });
+    });
+
+    it('gives the answer of the server when it has no list of items', async () => {
+      await loadInventory();
+      now += 6 * MINUTE;
+
+      const result = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await answer({ error: 'something' });
+      expect(result.success[0]).to.deep.equal({ error: 'something' });
+    });
+
+    it('makes get send no new request when the inventory comes while get waits for the subscription', async () => {
+      const result = get();
+      const legacy = postAjax('getInventory', { lastQueryTimestamp: 0 });
+
+      // the inventory request is the second one, and it ends first
+      const inventory = pending.splice(1, 1)[0];
+      inventory.resolve({ data: { result: ITEMS }, status: 200, statusText: 'OK', responseText: JSON.stringify({ result: ITEMS }) });
+      await flush();
+      expect(legacy.success[0]).to.deep.equal({ result: ITEMS });
+
+      await answer({ result: true });
+      expect(post.calledTwice).to.be.true;
+      expect(result.value.items).to.deep.equal(ITEMS);
+    });
+
+    it('makes get reject with noSubscription after an inventory request of a plugin', async () => {
+      postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await answer({ result: [] });
+
+      const result = get();
+      await flush();
+      await answer({ result: false });
+      expect(result.error.reason).to.equal('noSubscription');
+    });
+
+    it('answers with the latest empty answer within five minutes, when there is no inventory', async () => {
+      const first = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await answer({ result: [] });
+      expect(first.success[0]).to.deep.equal({ result: [] });
+
+      now += 4 * MINUTE;
+      const second = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      await flush();
+      expect(post.calledOnce).to.be.true;
+      expect(second.success[0]).to.deep.equal({ result: [] });
+    });
+
+    it('sends an inventory request with other data to the server', async () => {
+      await loadInventory();
+
+      postAjax('getInventory', { lastQueryTimestamp: 5 });
+      expect(post.thirdCall.args.slice(0, 2)).to.deep.equal(['getInventory', { lastQueryTimestamp: 5 }]);
+
+      postAjax('getInventory', { lastQueryTimestamp: 0, other: 1 });
+      expect(post.callCount).to.equal(4);
+    });
+
+    it('answers the subscription request from the cache', async () => {
+      const first = postAjax('getHasActiveSubscription', {});
+      await answer({ result: true });
+      const second = postAjax('getHasActiveSubscription');
+      await flush();
+
+      expect(post.calledOnce).to.be.true;
+      expect(first.success[0]).to.deep.equal({ result: true });
+      expect(second.success[0]).to.deep.equal({ result: true });
+      expect(await IITC.inventory.hasSubscription()).to.be.true;
+    });
+
+    it('aborts only the call that aborts', async () => {
+      const first = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      const second = postAjax('getInventory', { lastQueryTimestamp: 0 });
+      first.request.abort();
+      await flush();
+      expect(first.error.slice(1)).to.deep.equal(['abort', 'abort']);
+
+      await answer({ result: ITEMS });
+      expect(first.success).to.be.undefined;
+      expect(second.success[0]).to.deep.equal({ result: ITEMS });
+    });
+
+    it('does not use the cache while a prompt blocks all requests', async () => {
+      await loadInventory();
+      IITC.requests._blocked = true;
+
+      postAjax('getInventory', { lastQueryTimestamp: 0 });
+      expect(post.calledThrice).to.be.true;
     });
   });
 });
