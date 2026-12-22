@@ -729,25 +729,27 @@ const messageTransformFunctions = [
       markup[2][1].plain === ' is under attack by ' &&
       markup[3][0] === 'PLAYER'
     ) {
-      return [markup[3], ['TEXT', {plain: ' attacks your Portal '}], markup[1]];
+      return [markup[3], ['TEXT', { plain: ' attacks your Portal ' }], markup[1]];
     }
-    if (markup.length === 4 &&
-        markup[0][1].plain === 'Your Portal ' &&
-        markup[1][0] === 'PORTAL' &&
-        markup[2][1].plain === ' neutralized by ' &&
-        markup[3][0] === 'PLAYER'
+    if (
+      markup.length === 4 &&
+      markup[0][1].plain === 'Your Portal ' &&
+      markup[1][0] === 'PORTAL' &&
+      markup[2][1].plain === ' neutralized by ' &&
+      markup[3][0] === 'PLAYER'
     ) {
-      return [markup[3], ['TEXT', {plain: ' neutralized your Portal '}], markup[1]];
+      return [markup[3], ['TEXT', { plain: ' neutralized your Portal ' }], markup[1]];
     }
-    if (markup.length === 6 &&
-        markup[0][1].plain === 'Your Link ' &&
-        markup[1][0] === 'PORTAL' &&
-        markup[2][1].plain === ' to ' &&
-        markup[3][0] === 'PORTAL' &&
-        markup[4][1].plain === ' destroyed by ' &&
-        markup[5][0] === 'PLAYER'
+    if (
+      markup.length === 6 &&
+      markup[0][1].plain === 'Your Link ' &&
+      markup[1][0] === 'PORTAL' &&
+      markup[2][1].plain === ' to ' &&
+      markup[3][0] === 'PORTAL' &&
+      markup[4][1].plain === ' destroyed by ' &&
+      markup[5][0] === 'PLAYER'
     ) {
-      return [markup[5], ['TEXT', {plain: ' destroyed your Link '}], markup[1], markup[2], markup[3]];
+      return [markup[5], ['TEXT', { plain: ' destroyed your Link ' }], markup[1], markup[2], markup[3]];
     }
     return markup;
   },
