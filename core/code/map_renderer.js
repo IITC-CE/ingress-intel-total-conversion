@@ -63,6 +63,8 @@ IITC.map.Renderer.prototype.startRenderPass = function (bounds) {
   this.seenPortalsGuid = {};
   this.seenLinksGuid = {};
   this.seenFieldsGuid = {};
+  // newest timestamp of the placeholders made in this pass, by portal guid and team
+  this.seenPlaceholders = new Map();
 
   // we pad the bounds used for clearing a litle bit, as entities are sometimes returned outside of their specified tile boundaries
   // this will just avoid a few entity removals at start of render when they'll just be added again
@@ -349,6 +351,12 @@ IITC.map.Renderer.prototype.createPlaceholderPortalEntity = function (guid, latE
   // zero will mean any other source of portal data will have a higher timestamp
   timestamp = timestamp || 0;
 
+  // links and fields share their ends, and every tile they cross sends them again: a placeholder already
+  // made in this pass for the same team and data at least as recent brings nothing new
+  const key = `${guid}|${team}`;
+  if (this.seenPlaceholders.get(key) >= timestamp && guid in window.portals) return;
+  this.seenPlaceholders.set(key, timestamp);
+
   const ent = [
     guid, // ent[0] = guid
     timestamp, // ent[1] = timestamp
@@ -503,6 +511,9 @@ IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
  * @param {Array} ent - An array representing the game entity.
  */
 IITC.map.Renderer.prototype.createFieldEntity = function (ent) {
+  // every tile a field crosses sends it again: a copy already handled in this pass brings nothing new
+  if (this.seenFieldsGuid[ent[0]] && window.fields[ent[0]]?.options.timestamp >= ent[1]) return;
+
   this.seenFieldsGuid[ent[0]] = true; // flag we've seen it
 
   const data = {
@@ -572,6 +583,9 @@ IITC.map.Renderer.prototype.createLinkEntity = function (ent) {
   // these faked links are sent along with the real portal links, causing duplicates
   // the faked ones all have longer GUIDs, based on the field GUID (with _ab, _ac, _bc appended)
   if (FAKED_LINK_GUID_REGEX.test(ent[0])) return;
+
+  // every tile a link crosses sends it again: a copy already handled in this pass brings nothing new
+  if (this.seenLinksGuid[ent[0]] && window.links[ent[0]]?.options.timestamp >= ent[1]) return;
 
   this.seenLinksGuid[ent[0]] = true; // flag we've seen it
 
