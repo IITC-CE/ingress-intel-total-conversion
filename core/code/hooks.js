@@ -53,6 +53,8 @@
  *                       Provides `{ name, layer, isDark }`, where `isDark` tells whether the map is dark-themed.
  * - `artifactsUpdated`: Called when the set of artifacts (including targets) has changed.
  *                       Parameters are old, new.
+ * - `inventoryLoaded`: Called when IITC has got a new copy of the player inventory (see `IITC.inventory`).
+ *                      Provides no data. Use `IITC.inventory.getCached()` to get a copy of the inventory.
  * - `nicknameClicked`: Event triggered when a player's nickname is clicked.
  * - `geoSearch`: Event triggered during a geographic search.
  * - `search`: Event triggered during a search operation.
