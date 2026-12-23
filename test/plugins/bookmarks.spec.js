@@ -288,6 +288,20 @@ describe('bookmarks lists', () => {
     sinon.restore();
   });
 
+  it('draws the lists when the pane opens, with the changes made while it was closed', () => {
+    sinon.stub(bookmarks, 'makeListsSortable');
+    const drawn = () => [...bookmarks.box.querySelectorAll('.bkmrk')].map((item) => item.id);
+    expect(drawn()).to.deep.equal(['b1', 'b2', 'b3']);
+
+    delete bookmarks.currentProject.portals.f1.bkmrk.b2;
+    bookmarks.saveStorage();
+    bookmarks.refreshBkmrks();
+    expect(drawn()).to.deep.equal(['b1', 'b2', 'b3']);
+
+    expect(bookmarks.renderPane()).to.equal(bookmarks.box);
+    expect(drawn()).to.deep.equal(['b1', 'b3']);
+  });
+
   it('saves the new order also when the box is not on the page', () => {
     const list = bookmarks.box.querySelector('#bkmrk_portals');
     list.querySelector('#f2').after(list.querySelector('#f1'));

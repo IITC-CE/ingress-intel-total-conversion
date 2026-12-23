@@ -184,14 +184,10 @@ window.plugin.bookmarks.createStorage = function () {
 };
 
 window.plugin.bookmarks.refreshBkmrks = function () {
-  $(window.plugin.bookmarks.box).find('.bookmarkList > ul').remove();
-
   window.plugin.bookmarks.loadStorage();
-  window.plugin.bookmarks.loadList('maps');
-  window.plugin.bookmarks.loadList('portals');
-
+  // a closed pane draws the lists when it opens
+  if (window.plugin.bookmarks.box?.isConnected) window.plugin.bookmarks.drawLists();
   window.plugin.bookmarks.updateStarPortal();
-  window.plugin.bookmarks.makeListsSortable();
   // the options page lists the folders
   IITC.options.refresh('bookmarks');
 };
@@ -256,8 +252,10 @@ window.plugin.bookmarks.updateBoxButton = function (boxShown) {
   }
 };
 
-window.plugin.bookmarks.onPaneChanged = function (pane) {
-  $(window.plugin.bookmarks.box).css('display', pane === 'plugin-bookmarks' ? '' : 'none');
+window.plugin.bookmarks.renderPane = function () {
+  window.plugin.bookmarks.drawLists();
+  window.plugin.bookmarks.updateStarPortal();
+  return window.plugin.bookmarks.box;
 };
 
 // Switch list (maps/portals)
@@ -294,6 +292,14 @@ window.plugin.bookmarks.openFolder = function (elem) {
   IITC.hooks.fire('pluginBkmrksEdit', { target: 'folder', action: newFlag ? 'open' : 'close', id: ID });
 };
 
+// Draw the lists of maps and portals anew
+window.plugin.bookmarks.drawLists = function () {
+  $(window.plugin.bookmarks.box).find('.bookmarkList > ul').remove();
+  window.plugin.bookmarks.loadList('maps');
+  window.plugin.bookmarks.loadList('portals');
+  window.plugin.bookmarks.makeListsSortable();
+};
+
 // Load the HTML bookmarks
 window.plugin.bookmarks.loadList = function (typeList) {
   var element = '';
@@ -302,7 +308,7 @@ window.plugin.bookmarks.loadList = function (typeList) {
   var returnToMap = '';
 
   if (window.plugin.bookmarks.isSmart) {
-    returnToMap = "window.show('map');";
+    returnToMap = "IITC.panes.show('map');";
   }
 
   // For each folder
@@ -768,12 +774,16 @@ window.plugin.bookmarks.sortBookmark = function (typeList) {
 // the sortable lists of the folders drawn last
 let sortables = [];
 
+window.plugin.bookmarks.destroySortables = function () {
+  for (const sortable of sortables) sortable.destroy();
+  sortables = [];
+};
+
 /**
  * Lets the folders, and the bookmarks within and between them, be put in order by dragging
  */
 window.plugin.bookmarks.makeListsSortable = function () {
-  for (const sortable of sortables) sortable.destroy();
-  sortables = [];
+  window.plugin.bookmarks.destroySortables();
   // on a touch screen an item is pressed for a while before it moves, so that the list still scrolls
   const options = { ghostClass: 'sortable-placeholder', animation: 100, delay: 200, delayOnTouchOnly: true };
 
@@ -961,6 +971,9 @@ window.plugin.bookmarks.renameFolder = async (type, idFold) => {
   return 'Renamed';
 };
 
+// on a smartphone the box fills a pane of the app
+const hasMovableBox = () => !window.isApp && !window.plugin.bookmarks.isSmart;
+
 window.plugin.bookmarks.registerOptions = () => {
   IITC.options.register('bookmarks', {
     title: 'Bookmarks',
@@ -992,13 +1005,13 @@ window.plugin.bookmarks.registerOptions = () => {
         over: () => window.plugin.bookmarks.folders(),
         blocks: [{ type: 'action', title: 'Rename', action: (folder) => window.plugin.bookmarks.renameFolder(folder.type, folder.folderId) }],
       },
-      { type: 'heading', title: 'Bookmarks box', visible: () => !window.isApp },
+      { type: 'heading', title: 'Bookmarks box', visible: hasMovableBox },
       {
         type: 'action',
         title: 'Box position',
         description: 'Keeps the box where it is now',
         button: 'Save',
-        visible: () => !window.isApp,
+        visible: hasMovableBox,
         action: () => window.plugin.bookmarks.optBox('save'),
       },
       {
@@ -1006,7 +1019,7 @@ window.plugin.bookmarks.registerOptions = () => {
         title: 'Default box position',
         description: 'Moves the box back to the top left corner',
         button: 'Reset',
-        visible: () => !window.isApp,
+        visible: hasMovableBox,
         action: () => window.plugin.bookmarks.optBox('reset'),
       },
       { type: 'heading', title: 'Danger zone' },
@@ -1069,7 +1082,7 @@ window.plugin.bookmarks.draw = function (view) {
     if ($('#bkmrkClearSelection').prop('checked')) $('#bkmrksAutoDrawer a.bkmrk.selected').removeClass('selected');
 
     if (window.plugin.bookmarks.isSmart) {
-      window.show('map');
+      IITC.panes.show('map');
     }
 
     // Shown the layer if it is hidden
@@ -1637,17 +1650,22 @@ var setup = function () {
 
   const box = $(window.plugin.bookmarks.htmlBkmrksBox);
   window.plugin.bookmarks.box = box[0];
-  box.appendTo(document.body);
   if (!window.plugin.bookmarks.isSmart) {
+    box.appendTo(document.body);
     window.plugin.bookmarks.addBoxButton();
     box.draggable({ handle: '.handle', containment: 'window' });
     box.find('#bookmarksMin, ul li, ul li a, ul li a span, h5, .addForm a').disableSelection();
     box.css({ top: window.plugin.bookmarks.statusBox.pos.x, left: window.plugin.bookmarks.statusBox.pos.y });
-  } else {
-    box.css('display', 'none');
-
-    if (window.useAppPanes()) window.app.addPane('plugin-bookmarks', 'Bookmarks', 'bookmark');
-    IITC.hooks.on('paneChanged', window.plugin.bookmarks.onPaneChanged);
+    window.plugin.bookmarks.drawLists();
+  } else if (window.useAppPanes()) {
+    IITC.panes.add({
+      id: 'plugin-bookmarks',
+      label: 'Bookmarks',
+      icon: 'bookmark',
+      render: window.plugin.bookmarks.renderPane,
+      // a drop after this would save a list that is out of date
+      onHide: window.plugin.bookmarks.destroySortables,
+    });
   }
   IITC.toolbox.addButton({
     label: 'Auto draw',
@@ -1660,10 +1678,6 @@ var setup = function () {
     // box.find('#topBar').prepend(window.plugin.bookmarks.htmlCallSetBox+window.plugin.bookmarks.htmlCalldrawBox); // work in progress
     box.find('#topBar').append(window.plugin.bookmarks.htmlMoveBtn);
   }
-
-  window.plugin.bookmarks.loadList('maps');
-  window.plugin.bookmarks.loadList('portals');
-  window.plugin.bookmarks.makeListsSortable();
 
   if (window.plugin.bookmarks.statusBox['show'] === 0) {
     window.plugin.bookmarks.switchStatusBkmrksBox(0);
