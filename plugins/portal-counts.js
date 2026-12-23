@@ -165,7 +165,7 @@ window.plugin.portalcounts.createSvgHtml = function (total) {
 };
 
 // count portals for each level available on the map
-window.plugin.portalcounts.getPortals = function () {
+window.plugin.portalcounts.createContent = function () {
   // console.log('** getPortals');
   var self = window.plugin.portalcounts;
   var displayBounds = window.map.getBounds();
@@ -218,27 +218,29 @@ window.plugin.portalcounts.getPortals = function () {
 
   var title = total + ' ' + (total === 1 ? 'portal' : 'portals');
 
-  if (window.useAppPanes()) {
-    $(
-      '<div id="portalcounts" class="mobile">' +
-        `<div class="ui-dialog-titlebar"><span class="ui-dialog-title ui-dialog-title-active">${title}</span></div>` +
-        counts +
-        '</div>'
-    ).appendTo(document.body);
-  } else {
-    window.dialog({
-      html: '<div id="portalcounts">' + counts + '</div>',
-      title: 'Portal counts: ' + title,
-      id: 'plugin-portal-counts',
-      width: 'auto',
-    });
-  }
+  const content = $('<div id="portalcounts">').append(counts);
   if (window.plugin.portalcounts.nozeroes) {
-    $('#portalcounts').addClass('nozeroes');
+    content.addClass('nozeroes');
   }
-  $('#portalcounts svg').on('click', function () {
-    $('#portalcounts').toggleClass('nozeroes');
+  content.find('svg').on('click', function () {
+    content.toggleClass('nozeroes');
   });
+  return { title, content };
+};
+
+window.plugin.portalcounts.getPortals = function () {
+  const { title, content } = window.plugin.portalcounts.createContent();
+  window.dialog({
+    html: content,
+    title: 'Portal counts: ' + title,
+    id: 'plugin-portal-counts',
+    width: 'auto',
+  });
+};
+
+window.plugin.portalcounts.renderPane = function () {
+  const { title, content } = window.plugin.portalcounts.createContent();
+  return content.prepend(`<div class="ui-dialog-titlebar"><span class="ui-dialog-title ui-dialog-title-active">${title}</span></div>`);
 };
 
 window.plugin.portalcounts.makeBar = function (portals, text, color, shift) {
@@ -371,15 +373,14 @@ window.plugin.portalcounts.format = function (str) {
   return str;
 };
 
-window.plugin.portalcounts.onPaneChanged = function (pane) {
-  if (pane === 'plugin-portalcounts') window.plugin.portalcounts.getPortals();
-  else $('#portalcounts').remove();
-};
-
 var setup = function () {
   if (window.useAppPanes()) {
-    window.app.addPane('plugin-portalcounts', 'Portal counts', 'data_usage');
-    IITC.hooks.on('paneChanged', window.plugin.portalcounts.onPaneChanged);
+    IITC.panes.add({
+      id: 'plugin-portalcounts',
+      label: 'Portal counts',
+      icon: 'data_usage',
+      render: window.plugin.portalcounts.renderPane,
+    });
   } else {
     IITC.toolbox.addButton({
       label: 'Portal counts',
@@ -390,7 +391,6 @@ var setup = function () {
 
   $('head').append(
     '<style>' +
-      '#portalcounts.mobile {background: transparent; border: 0 none !important; height: 100% !important; width: 100% !important; left: 0 !important; top: 0 !important; position: absolute; overflow: auto; z-index: 9000 !important; }' +
       '#portalcounts table {margin-top:5px; border-collapse: collapse; empty-cells: show; width:100%; clear: both;}' +
       '#portalcounts table td, #portalcounts table th {border-bottom: 1px solid #0b314e; padding:3px; color:white; background-color:#1b415e}' +
       '#portalcounts table tr.res th {  background-color: #005684; }' +
