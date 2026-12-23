@@ -197,8 +197,7 @@ window.RegionScoreboardSetup = (function () {
 
     if (!mainDialog) {
       if (window.useAppPanes()) {
-        var style = 'position: absolute; top: 0; bottom: 0; width: 100%; max-width: 412px';
-        mainDialog = $('<div>', { class: 'safe-area-insets region-scoreboard-dialog', style: style }).appendTo(document.body);
+        mainDialog = $('<div>', { class: 'region-scoreboard-dialog' });
       } else {
         mainDialog = window.dialog({
           title: 'Region scores',
@@ -625,15 +624,15 @@ window.RegionScoreboardSetup = (function () {
 
   return function setup() {
     if (window.useAppPanes()) {
-      window.app.addPane('regionScoreboard', 'Region scores', 'leaderboard');
-      IITC.hooks.on('paneChanged', function (pane) {
-        if (pane === 'regionScoreboard') {
+      IITC.panes.add({
+        id: 'regionScoreboard',
+        label: 'Region scores',
+        icon: 'leaderboard',
+        render: () => {
           showDialog();
-        } else if (mainDialog) {
-          mainDialog.remove();
-          mainDialog = undefined;
-          stopTimer();
-        }
+          return mainDialog;
+        },
+        onHide: onDialogClose,
       });
     } else {
       IITC.toolbox.addButton({

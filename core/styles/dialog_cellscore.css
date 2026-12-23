@@ -1,22 +1,16 @@
 /* region scores */
 
 .ui-dialog-content.region-scoreboard-dialog,
-.region-scoreboard-dialog.safe-area-insets {
+.iitc-pane > .region-scoreboard-dialog {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
 
-.region-scoreboard-dialog.safe-area-insets {
-  box-sizing: border-box;
-}
-
-body.smartphone .safe-area-insets {
-  padding-top: var(--safe-area-inset-top);
-  padding-bottom: var(--safe-area-inset-bottom);
-  padding-left: var(--safe-area-inset-left);
-  padding-right: var(--safe-area-inset-right);
+.iitc-pane > .region-scoreboard-dialog {
+  height: 100%;
+  max-width: 412px;
 }
 
 .cellscore {
