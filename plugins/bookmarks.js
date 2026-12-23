@@ -82,6 +82,8 @@ window.plugin.bookmarks.starLayers = {};
 window.plugin.bookmarks.starLayerGroup = null;
 
 window.plugin.bookmarks.isSmart = undefined;
+// the element of the bookmarks box
+window.plugin.bookmarks.box = null;
 
 /** *******************************************************************************************************************/
 
@@ -182,7 +184,7 @@ window.plugin.bookmarks.createStorage = function () {
 };
 
 window.plugin.bookmarks.refreshBkmrks = function () {
-  $('#bkmrk_maps > ul, #bkmrk_portals > ul').remove();
+  $(window.plugin.bookmarks.box).find('.bookmarkList > ul').remove();
 
   window.plugin.bookmarks.loadStorage();
   window.plugin.bookmarks.loadList('maps');
@@ -208,7 +210,7 @@ window.plugin.bookmarks.switchStatusBkmrksBox = function (status) {
     }
   }
 
-  $('#bookmarksBox').css('height', newStatus === 1 ? 'auto' : '0');
+  $(window.plugin.bookmarks.box).css('height', newStatus === 1 ? 'auto' : '0');
   window.plugin.bookmarks.updateBoxButton(newStatus === 1);
 
   window.plugin.bookmarks.statusBox['show'] = newStatus;
@@ -247,7 +249,7 @@ window.plugin.bookmarks.updateBoxButton = function (boxShown) {
   if (!container) return;
   container.style.display = boxShown ? 'none' : '';
   container.querySelector('a').accessKey = boxShown ? '' : 'v';
-  const minimize = document.getElementById('bookmarksMin');
+  const minimize = window.plugin.bookmarks.box.querySelector('#bookmarksMin');
   if (minimize) {
     minimize.accessKey = boxShown ? 'v' : '';
     minimize.dataset.popover = 'Minimize [v]';
@@ -255,8 +257,7 @@ window.plugin.bookmarks.updateBoxButton = function (boxShown) {
 };
 
 window.plugin.bookmarks.onPaneChanged = function (pane) {
-  if (pane === 'plugin-bookmarks') $('#bookmarksBox').css('display', '');
-  else $('#bookmarksBox').css('display', 'none');
+  $(window.plugin.bookmarks.box).css('display', pane === 'plugin-bookmarks' ? '' : 'none');
 };
 
 // Switch list (maps/portals)
@@ -264,12 +265,13 @@ window.plugin.bookmarks.switchPageBkmrksBox = function (elem, page) {
   window.plugin.bookmarks.statusBox.page = page;
   window.plugin.bookmarks.saveStorageBox();
 
-  $('h5').removeClass('current');
+  const box = $(window.plugin.bookmarks.box);
+  box.find('h5').removeClass('current');
   $(elem).addClass('current');
 
   var sectList = '#' + $(elem).attr('class').replace(' current', '');
-  $('#bookmarksBox .bookmarkList').removeClass('current');
-  $(sectList).addClass('current');
+  box.find('.bookmarkList').removeClass('current');
+  box.find(sectList).addClass('current');
 };
 
 // Switch the status folder to open/close (in the localStorage)
@@ -371,7 +373,9 @@ window.plugin.bookmarks.loadList = function (typeList) {
   element = '<ul>' + element + '</ul>';
 
   // Append all folders and bookmarks
-  $('#bkmrk_' + typeList).append(element);
+  $(window.plugin.bookmarks.box)
+    .find('#bkmrk_' + typeList)
+    .append(element);
 };
 
 /** *************************************************************************************************************************************************************/
@@ -426,13 +430,14 @@ window.plugin.bookmarks.onPortalSelected = function () {
 window.plugin.bookmarks.updateStarPortal = function () {
   var guid = window.selectedPortal;
   $('.bkmrksStar').removeClass('favorite');
-  $('.bkmrk a.bookmarksLink.selected').removeClass('selected');
+  const box = $(window.plugin.bookmarks.box);
+  box.find('.bkmrk a.bookmarksLink.selected').removeClass('selected');
 
   // If current portal is into bookmarks: select bookmark portal from portals list and select the star
   if (localStorage[window.plugin.bookmarks.KEY_STORAGE].search(guid) !== -1) {
     var bkmrkData = window.plugin.bookmarks.findByGuid(guid);
     if (bkmrkData) {
-      $('.bkmrk#' + bkmrkData['id_bookmark'] + ' a.bookmarksLink').addClass('selected');
+      box.find('.bkmrk#' + bkmrkData['id_bookmark'] + ' a.bookmarksLink').addClass('selected');
       $('.bkmrksStar').addClass('favorite');
     }
   }
@@ -447,7 +452,9 @@ window.plugin.bookmarks.switchStarPortal = function (guid) {
   if (bkmrkData) {
     var list = window.plugin.bookmarks.currentProject['portals'];
     delete list[bkmrkData['id_folder']]['bkmrk'][bkmrkData['id_bookmark']];
-    $('.bkmrk#' + bkmrkData['id_bookmark'] + '').remove();
+    $(window.plugin.bookmarks.box)
+      .find('.bkmrk#' + bkmrkData['id_bookmark'])
+      .remove();
 
     window.plugin.bookmarks.saveStorage();
     window.plugin.bookmarks.updateStarPortal();
@@ -547,10 +554,10 @@ window.plugin.bookmarks.addElement = function (elem, type) {
   var typeList = $(elem).parent().parent('div').attr('id');
 
   // Get the label | Convert some characters | Set the input (empty)
-  var input = `#${typeList} .addForm input`;
-  var label = $(input).val();
+  const input = $(window.plugin.bookmarks.box).find(`#${typeList} .addForm input`);
+  var label = input.val();
   label = window.plugin.bookmarks.escapeHtml(label);
-  $(input).val('');
+  input.val('');
 
   // Add a map
   if (type === 'map') {
@@ -612,11 +619,11 @@ window.plugin.bookmarks.removeElement = function (elem, type) {
 };
 
 window.plugin.bookmarks.deleteMode = function () {
-  $('#bookmarksBox').removeClass('moveMode').toggleClass('deleteMode');
+  $(window.plugin.bookmarks.box).removeClass('moveMode').toggleClass('deleteMode');
 };
 
 window.plugin.bookmarks.moveMode = function () {
-  $('#bookmarksBox').removeClass('deleteMode').toggleClass('moveMode');
+  $(window.plugin.bookmarks.box).removeClass('deleteMode').toggleClass('moveMode');
 };
 
 window.plugin.bookmarks.mobileSortIDb = '';
@@ -711,9 +718,10 @@ window.plugin.bookmarks.onSearchResultSelected = function (result, event) {
 // Saved the new sort of the folders (in the localStorage)
 window.plugin.bookmarks.sortFolder = function (typeList) {
   var keyType = typeList.replace('bkmrk_', '');
+  const box = $(window.plugin.bookmarks.box);
 
   var newArr = {};
-  $(`#${typeList} li.bookmarkFolder`).each(function () {
+  box.find(`#${typeList} li.bookmarkFolder`).each(function () {
     var idFold = $(this).attr('id');
     newArr[idFold] = window.plugin.bookmarks.currentProject[keyType][idFold];
   });
@@ -727,15 +735,16 @@ window.plugin.bookmarks.sortFolder = function (typeList) {
 // Saved the new sort of the bookmarks (in the localStorage)
 window.plugin.bookmarks.sortBookmark = function (typeList) {
   var keyType = typeList.replace('bkmrk_', '');
+  const box = $(window.plugin.bookmarks.box);
   var newArr = {};
 
-  $(`#${typeList} li.bookmarkFolder`).each(function () {
+  box.find(`#${typeList} li.bookmarkFolder`).each(function () {
     var idFold = $(this).attr('id');
     newArr[idFold] = window.plugin.bookmarks.currentProject[keyType][idFold];
     newArr[idFold].bkmrk = {};
   });
 
-  $(`#${typeList} li.bkmrk`).each(function () {
+  box.find(`#${typeList} li.bkmrk`).each(function () {
     window.plugin.bookmarks.loadStorage();
 
     var idFold = $(this).parent().parent('li').attr('id');
@@ -768,7 +777,7 @@ window.plugin.bookmarks.makeListsSortable = function () {
   // on a touch screen an item is pressed for a while before it moves, so that the list still scrolls
   const options = { ghostClass: 'sortable-placeholder', animation: 100, delay: 200, delayOnTouchOnly: true };
 
-  for (const list of document.querySelectorAll('.bookmarkList')) {
+  for (const list of window.plugin.bookmarks.box.querySelectorAll('.bookmarkList')) {
     const folders = list.querySelector(':scope > ul');
     sortables.push(
       new Sortable(folders, {
@@ -871,13 +880,13 @@ window.plugin.bookmarks.optBox = function (command) {
   if (!window.isApp) {
     switch (command) {
       case 'save':
-        var boxX = parseInt($('#bookmarksBox').css('top'));
-        var boxY = parseInt($('#bookmarksBox').css('left'));
+        var boxX = parseInt($(window.plugin.bookmarks.box).css('top'));
+        var boxY = parseInt($(window.plugin.bookmarks.box).css('left'));
         window.plugin.bookmarks.statusBox.pos = { x: boxX, y: boxY };
         window.plugin.bookmarks.saveStorageBox();
         return 'Position saved';
       case 'reset':
-        $('#bookmarksBox').css({ top: 100, left: 100 });
+        $(window.plugin.bookmarks.box).css({ top: 100, left: 100 });
         window.plugin.bookmarks.optBox('save');
         return 'Position reset';
     }
@@ -1626,17 +1635,16 @@ var setup = function () {
   window.plugin.bookmarks.setupContent();
   window.plugin.bookmarks.setupCSS();
 
+  const box = $(window.plugin.bookmarks.htmlBkmrksBox);
+  window.plugin.bookmarks.box = box[0];
+  box.appendTo(document.body);
   if (!window.plugin.bookmarks.isSmart) {
-    $('body').append(window.plugin.bookmarks.htmlBkmrksBox);
     window.plugin.bookmarks.addBoxButton();
-    $('#bookmarksBox').draggable({ handle: '.handle', containment: 'window' });
-    $(
-      '#bookmarksBox #bookmarksMin , #bookmarksBox ul li, #bookmarksBox ul li a, #bookmarksBox ul li a span, #bookmarksBox h5, #bookmarksBox .addForm a'
-    ).disableSelection();
-    $('#bookmarksBox').css({ top: window.plugin.bookmarks.statusBox.pos.x, left: window.plugin.bookmarks.statusBox.pos.y });
+    box.draggable({ handle: '.handle', containment: 'window' });
+    box.find('#bookmarksMin, ul li, ul li a, ul li a span, h5, .addForm a').disableSelection();
+    box.css({ top: window.plugin.bookmarks.statusBox.pos.x, left: window.plugin.bookmarks.statusBox.pos.y });
   } else {
-    $('body').append(window.plugin.bookmarks.htmlBkmrksBox);
-    $('#bookmarksBox').css('display', 'none');
+    box.css('display', 'none');
 
     if (window.useAppPanes()) window.app.addPane('plugin-bookmarks', 'Bookmarks', 'bookmark');
     IITC.hooks.on('paneChanged', window.plugin.bookmarks.onPaneChanged);
@@ -1649,8 +1657,8 @@ var setup = function () {
   });
 
   if (window.plugin.bookmarks.isSmart) {
-    // $('#bookmarksBox #topBar').prepend(window.plugin.bookmarks.htmlCallSetBox+window.plugin.bookmarks.htmlCalldrawBox); // work in progress
-    $('#bookmarksBox #topBar').append(window.plugin.bookmarks.htmlMoveBtn);
+    // box.find('#topBar').prepend(window.plugin.bookmarks.htmlCallSetBox+window.plugin.bookmarks.htmlCalldrawBox); // work in progress
+    box.find('#topBar').append(window.plugin.bookmarks.htmlMoveBtn);
   }
 
   window.plugin.bookmarks.loadList('maps');
@@ -1661,7 +1669,7 @@ var setup = function () {
     window.plugin.bookmarks.switchStatusBkmrksBox(0);
   }
   if (window.plugin.bookmarks.statusBox['page'] === 1) {
-    $('#bookmarksBox h5.bkmrk_portals').trigger('click');
+    box.find('h5.bkmrk_portals').trigger('click');
   }
 
   IITC.hooks.on('portalSelected', window.plugin.bookmarks.onPortalSelected);
