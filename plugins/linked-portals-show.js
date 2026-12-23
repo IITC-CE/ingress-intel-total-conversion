@@ -201,7 +201,7 @@ showLinkedPortal.requestPortalData = function () {
 showLinkedPortal.showLinkOnMap = function () {
   // close portal info in order to preview link on map
   if (IITC.utils.isSmartphone()) {
-    window.show('map');
+    IITC.panes.show('map');
   }
   if (!showLinkedPortal.preview) {
     showLinkedPortal.showPreview.apply(this, arguments);
