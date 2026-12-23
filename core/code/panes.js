@@ -16,6 +16,20 @@ IITC.panes = {};
  */
 IITC.panes.current = '';
 
+const setDisplayed = (ids, displayed) => {
+  ids.forEach((id) => {
+    const element = document.getElementById(id);
+    if (element) element.style.display = displayed ? '' : 'none';
+  });
+};
+
+// not display: none, the map must keep its size
+const setMapVisible = (visible) => {
+  const { style } = document.getElementById('map');
+  style.visibility = visible ? 'visible' : 'hidden';
+  style.opacity = visible ? '1' : '0';
+};
+
 /**
  * Marks a pane or chat channel as the active tab in the chat controls.
  *
@@ -24,7 +38,7 @@ IITC.panes.current = '';
  * @private
  * @param {string} id - The ID of the pane.
  */
-const setActiveTab = function (id) {
+const setActiveTab = (id) => {
   document.querySelector('#chatcontrols .active')?.classList.remove('active');
   document.querySelector(`#chatcontrols a[data-channel='${id}']`)?.classList.add('active');
 };
@@ -38,7 +52,7 @@ const setActiveTab = function (id) {
  * @private
  * @param {string} id - The ID of the pane to apply.
  */
-const applyPane = function (id) {
+const applyPane = (id) => {
   if (IITC.chat.getChannelDesc(id)) {
     IITC.chat.show(id);
     return;
@@ -46,14 +60,13 @@ const applyPane = function (id) {
 
   switch (id) {
     case 'map':
-      $('#map').css({ visibility: 'visible', opacity: '1' });
+      setMapVisible(true);
       IITC.statusbar.show();
-      $('#portal_highlight_select').show();
-      $('#farm_level_select').show();
+      setDisplayed(['portal_highlight_select', 'farm_level_select'], true);
       setActiveTab(id);
       break;
     case 'info':
-      $('#scrollwrapper').show();
+      setDisplayed(['scrollwrapper'], true);
       IITC.portal.display.resetScroll();
       setActiveTab(id);
       break;
@@ -66,7 +79,7 @@ const applyPane = function (id) {
  * @memberof IITC.panes
  * @param {string} id - The ID of the pane to show.
  */
-IITC.panes.show = function (id) {
+IITC.panes.show = (id) => {
   const changed = IITC.panes.current !== id;
   IITC.panes.current = id;
 
@@ -83,11 +96,10 @@ IITC.panes.show = function (id) {
  *
  * @memberof IITC.panes
  */
-IITC.panes.hideAll = function () {
-  $('#chatcontrols, #chat, #chatinput, #scrollwrapper, #portal_highlight_select').hide();
+IITC.panes.hideAll = () => {
+  setDisplayed(['chatcontrols', 'chat', 'chatinput', 'scrollwrapper', 'portal_highlight_select', 'farm_level_select'], false);
   IITC.statusbar.hide();
-  $('#farm_level_select').hide();
-  $('#map').css({ visibility: 'hidden', opacity: '0' });
+  setMapVisible(false);
   IITC.popover.close();
 };
 
