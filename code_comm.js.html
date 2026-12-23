@@ -765,6 +765,44 @@ const messageTransformFunctions = [
     }
     return markup;
   },
+  // Replace passive voice with active voice, so that the player name moves to the first position
+  // (and is therefore skipped in the next transform function)
+  // * "Your Portal &lt;portal> is under attack by &lt;player>" becomes "&lt;player> attacks your Portal &lt;portal>"
+  // * "Your Portal &lt;portal> neutralized by &lt;player>" becomes "&lt;player> neutralized your Portal &lt;portal>"
+  // * "Your Link &lt;portal> to &lt;portal> destroyed by &lt;player>" becomes "&lt;player> destroyed your Link &lt;portal> to &lt;portal>"
+  (data) => {
+    const markup = data.markup;
+    if (
+      markup.length === 4 &amp;&amp;
+      markup[0][1].plain === 'Your Portal ' &amp;&amp;
+      markup[1][0] === 'PORTAL' &amp;&amp;
+      markup[2][1].plain === ' is under attack by ' &amp;&amp;
+      markup[3][0] === 'PLAYER'
+    ) {
+      return [markup[3], ['TEXT', { plain: ' attacks your Portal ' }], markup[1]];
+    }
+    if (
+      markup.length === 4 &amp;&amp;
+      markup[0][1].plain === 'Your Portal ' &amp;&amp;
+      markup[1][0] === 'PORTAL' &amp;&amp;
+      markup[2][1].plain === ' neutralized by ' &amp;&amp;
+      markup[3][0] === 'PLAYER'
+    ) {
+      return [markup[3], ['TEXT', { plain: ' neutralized your Portal ' }], markup[1]];
+    }
+    if (
+      markup.length === 6 &amp;&amp;
+      markup[0][1].plain === 'Your Link ' &amp;&amp;
+      markup[1][0] === 'PORTAL' &amp;&amp;
+      markup[2][1].plain === ' to ' &amp;&amp;
+      markup[3][0] === 'PORTAL' &amp;&amp;
+      markup[4][1].plain === ' destroyed by ' &amp;&amp;
+      markup[5][0] === 'PLAYER'
+    ) {
+      return [markup[5], ['TEXT', { plain: ' destroyed your Link ' }], markup[1], markup[2], markup[3]];
+    }
+    return markup;
+  },
   // Skip "Agent &lt;player>" at the beginning
   (data) => {
     const markup = data.markup;
