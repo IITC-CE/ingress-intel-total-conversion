@@ -1,0 +1,12 @@
+/* a pane added with IITC.panes.add */
+
+.iitc-pane {
+  /* not fixed: that can be as wide as the map controls, which go beyond a phone screen */
+  position: absolute;
+  inset: 0;
+  z-index: 3001;
+  box-sizing: border-box;
+  padding: var(--safe-area-inset-top) var(--safe-area-inset-right) var(--safe-area-inset-bottom) var(--safe-area-inset-left);
+  overflow: auto;
+  background: var(--color-bg);
+}

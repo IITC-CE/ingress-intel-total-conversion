@@ -2,6 +2,7 @@
 @import 'styles/leaflet.css';
 @import 'styles/chat.css';
 @import 'styles/sidebar.css';
+@import 'styles/panes.css';
 @import 'styles/map_status.css';
 @import 'styles/dialogs.css';
 @import 'styles/popover.css';

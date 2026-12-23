@@ -127,15 +127,15 @@ describe('IITC.panes', () => {
     });
 
     // a pane can be only a button in the app menu: its handler does the work and goes back to the map
-    it('lets a paneChanged handler of a plugin pane switch to another pane', () => {
+    it('does not show a pane that a paneChanged handler has left', () => {
       fire.callsFake((name, id) => {
-        if (id === 'plugin-a') IITC.panes.show('map');
+        if (id === 'info') IITC.panes.show('map');
       });
 
-      IITC.panes.show('plugin-a');
+      IITC.panes.show('info');
 
-      expect(IITC.panes.current).to.equal('map');
-      expect(document.getElementById('map').style.visibility).to.equal('visible');
+      expect(isDisplayed('scrollwrapper')).to.be.false;
+      expect(document.querySelector('#chatcontrols .active').dataset.channel).to.equal('map');
     });
   });
 
@@ -179,6 +179,154 @@ describe('IITC.panes', () => {
   });
 
   // the app removes the highlighter list, and the farm level list belongs to a plugin
+  describe('add', () => {
+    let addPane;
+    let previousApp;
+
+    beforeEach(() => {
+      previousApp = window.app;
+      addPane = sinon.spy();
+      window.app = { addPane };
+      sinon.stub(window, 'useAppPanes').returns(true);
+    });
+
+    afterEach(() => {
+      window.app = previousApp;
+    });
+
+    const paneElement = () => document.querySelector('.iitc-pane');
+
+    it('adds the pane to the menu of the app, with an icon only when there is one', () => {
+      expect(IITC.panes.add({ id: 'menu-icon', label: 'With icon', icon: 'list', render: () => '' })).to.be.true;
+      expect(IITC.panes.add({ id: 'menu-no-icon', label: 'Without icon', render: () => '' })).to.be.true;
+
+      expect(addPane.args).to.deep.equal([
+        ['menu-icon', 'With icon', 'list'],
+        ['menu-no-icon', 'Without icon'],
+      ]);
+    });
+
+    it('returns false where the app has no panes', () => {
+      window.useAppPanes.returns(false);
+
+      expect(IITC.panes.add({ id: 'no-app', label: 'No app', render: () => '' })).to.be.false;
+      expect(addPane.called).to.be.false;
+    });
+
+    it('refuses a pane without a required property or with an id in use', () => {
+      const warn = sinon.stub(globalThis.log, 'warn');
+      const pane = { id: 'taken', label: 'Taken', render: () => '' };
+      IITC.panes.add(pane);
+      addPane.resetHistory();
+
+      [{ id: undefined }, { label: undefined }, { render: undefined }, { id: 'taken' }, { id: 'map' }, { id: 'info' }, { id: 'all' }].forEach((change, i) => {
+        expect(IITC.panes.add({ ...pane, id: 'refused', ...change }), `case ${i}`).to.be.false;
+      });
+
+      expect(addPane.called).to.be.false;
+      expect(warn.callCount).to.equal(7);
+    });
+
+    it('renders after the paneChanged handlers and removes the content when another pane shows', () => {
+      const calls = [];
+      fire.callsFake((name, id) => calls.push(id));
+      IITC.panes.add({
+        id: 'cycle',
+        label: 'Cycle',
+        render: () => {
+          calls.push('render');
+          return '<p id="cycle-content"></p>';
+        },
+        onHide: () => calls.push(`hide, content ${document.getElementById('cycle-content') ? 'present' : 'gone'}`),
+      });
+
+      IITC.panes.show('cycle');
+      expect(paneElement().querySelector('#cycle-content')).to.be.ok;
+      expect(document.getElementById('map').style.visibility).to.equal('hidden');
+      IITC.panes.show('cycle');
+      IITC.panes.show('map');
+
+      expect(paneElement()).to.be.null;
+      expect(calls).to.deep.equal(['cycle', 'render', 'hide, content present', 'map']);
+    });
+
+    it('takes an element or a jQuery object too, and keeps the handlers of one returned again', () => {
+      const clicked = sinon.spy();
+      const button = $('<button>').on('click', clicked);
+      IITC.panes.add({ id: 'jquery', label: 'jQuery', render: () => button });
+      IITC.panes.add({ id: 'element', label: 'Element', render: () => button[0] });
+
+      ['jquery', 'element', 'jquery'].forEach((id) => {
+        IITC.panes.show(id);
+        paneElement().querySelector('button').click();
+      });
+
+      expect(clicked.callCount).to.equal(3);
+    });
+
+    it('shows no pane when render switches to another one', () => {
+      IITC.panes.add({ id: 'action', label: 'Action', render: () => IITC.panes.show('map') });
+
+      IITC.panes.show('action');
+
+      expect(paneElement()).to.be.null;
+      expect(IITC.panes.current).to.equal('map');
+    });
+
+    it('keeps one pane when render comes back to its own pane', () => {
+      const render = sinon.stub().returns('');
+      render.onFirstCall().callsFake(() => {
+        IITC.panes.show('map');
+        IITC.panes.show('returning');
+        return '';
+      });
+      IITC.panes.add({ id: 'returning', label: 'Returning', render });
+
+      IITC.panes.show('returning');
+
+      expect(document.querySelectorAll('.iitc-pane')).to.have.length(1);
+    });
+
+    it('renders once when render shows its own pane again', () => {
+      const render = sinon.stub().callsFake(() => {
+        if (render.callCount < 5) IITC.panes.show('repeated');
+        return '';
+      });
+      IITC.panes.add({ id: 'repeated', label: 'Repeated', render });
+
+      IITC.panes.show('repeated');
+
+      expect(render.callCount).to.equal(1);
+      expect(paneElement()).to.be.ok;
+    });
+
+    it('announces only the pane that onHide switches to', () => {
+      IITC.panes.add({ id: 'redirecting', label: 'Redirecting', render: () => '', onHide: () => IITC.panes.show('map') });
+      IITC.panes.show('redirecting');
+      fire.resetHistory();
+
+      IITC.panes.show('info');
+
+      expect(fire.args).to.deep.equal([['paneChanged', 'map']]);
+      expect(isDisplayed('scrollwrapper')).to.be.false;
+    });
+
+    it('leaves a pane whose onHide fails', () => {
+      const error = sinon.stub(globalThis.log, 'error');
+      const onHide = () => {
+        throw new Error('test');
+      };
+      IITC.panes.add({ id: 'failing', label: 'Failing', render: () => '', onHide });
+      IITC.panes.show('failing');
+
+      IITC.panes.show('map');
+
+      expect(paneElement()).to.be.null;
+      expect(document.getElementById('map').style.visibility).to.equal('visible');
+      expect(error.calledOnce).to.be.true;
+    });
+  });
+
   it('keeps the legacy globals in step with the namespace', () => {
     expect(window.show).to.equal(IITC.panes.show);
     expect(window.hideall).to.equal(IITC.panes.hideAll);
