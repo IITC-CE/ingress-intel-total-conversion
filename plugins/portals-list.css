@@ -1,14 +1,3 @@
-#portalslist.mobile {
-  background: transparent;
-  border: 0 none;
-  height: 100%;
-  width: 100%;
-  left: 0;
-  top: 0;
-  position: absolute;
-  overflow: auto;
-}
-
 #portalslist table {
   margin-top: 5px;
   border-collapse: collapse;
