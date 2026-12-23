@@ -250,6 +250,16 @@ describe('chat.setupTabs / chooseTab', () => {
     expect(document.querySelector('#chatinput mark').textContent).to.equal('tell faction:');
     expect(document.querySelector("#chatcontrols a[data-channel='faction']").classList.contains('active')).to.be.true;
   });
+
+  it('chooseTab leaves only the class of the new channel on the input when a pane was shown in between', () => {
+    chat.chooseTab('all');
+    // IITC.panes marks the tab of the map pane
+    document.querySelector('#chatcontrols .active').classList.remove('active');
+
+    chat.chooseTab('faction');
+
+    expect(document.getElementById('chatinput').className).to.equal('faction');
+  });
 });
 
 describe('chat.request', () => {

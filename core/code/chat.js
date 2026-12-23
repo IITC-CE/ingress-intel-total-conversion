@@ -257,11 +257,13 @@ chat.chooseTab = (tab) => {
 
   localStorage['iitc-chat-tab'] = tab;
 
-  const oldChannel = chat.getChannelDesc(oldTab);
   const channel = chat.getChannelDesc(tab);
 
   const chatInput = document.getElementById('chatinput');
-  if (oldChannel && oldChannel.inputClass) chatInput.classList.remove(oldChannel.inputClass);
+  // the active tab can be a pane such as the map, so it does not tell which channel set the class
+  chat.channels.forEach(({ inputClass }) => {
+    if (inputClass) chatInput.classList.remove(inputClass);
+  });
   if (channel.inputClass) chatInput.classList.add(channel.inputClass);
 
   chatInput.querySelector('mark').textContent = channel.inputPrompt || '';

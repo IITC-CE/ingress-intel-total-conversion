@@ -122,7 +122,7 @@ describe('IITC.panes', () => {
       expect(fire.calledWithExactly('paneChanged', 'plugin-a')).to.be.true;
       expect(IITC.panes.current).to.equal('plugin-a');
       expect(IITC.chat.show.called).to.be.false;
-      // the tab stays marked: IITC.chat takes the channel to leave from it
+      // the tab stays marked: IITC.chat reads the active channel from it
       expect(document.querySelector('#chatcontrols .active').dataset.channel).to.equal('map');
     });
 
