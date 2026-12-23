@@ -18,7 +18,7 @@
  * Legacy namespace of the smartphone layout. IITC itself no longer reads it, it survives as the
  * home of `mapButton` and `sideButton` for plugins that click them to switch panes.
  *
- * @deprecated call `window.show('map')` or `window.show('info')` to switch panes, and take the
+ * @deprecated call `IITC.panes.show('map')` or `IITC.panes.show('info')` to switch panes, and take the
  * button itself from `document.querySelector('#chatcontrols a[data-channel="map"]')` if needed.
  */
 window.smartphone = function () {};
@@ -37,7 +37,7 @@ function createPaneButton(pane) {
   return $('<a>')
     .attr('data-channel', pane)
     .text(pane)
-    .on('click', () => window.show(pane));
+    .on('click', () => IITC.panes.show(pane));
 }
 
 /**
@@ -78,7 +78,7 @@ const _runAfterBoot = function () {
   if (!IITC.utils.isSmartphone()) return;
   log.debug('running smartphone post boot stuff');
 
-  window.show('map');
+  IITC.panes.show('map');
 };
 
 IITC.smartphone = {

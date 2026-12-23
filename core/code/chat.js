@@ -351,7 +351,7 @@ chat.chooser = (event) => {
   const tab = event.target.dataset.channel;
 
   if (IITC.utils.isSmartphone() && !window.useAppPanes()) {
-    window.show(tab);
+    IITC.panes.show(tab);
   } else {
     chat.chooseTab(tab);
   }

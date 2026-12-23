@@ -232,7 +232,7 @@ const renderToSidebar = function (portal) {
   header.firstElementChild.addEventListener('click', function () {
     IITC.portal.zoomToAndShow(guid, [details.latE6 / 1e6, details.lngE6 / 1e6]);
     if (IITC.utils.isSmartphone()) {
-      window.show('map');
+      IITC.panes.show('map');
     }
   });
 
@@ -470,7 +470,7 @@ const select = function (guid, event) {
  */
 const rangeLinkClick = function () {
   if (window.portalRangeIndicator) window.map.fitBounds(window.portalRangeIndicator.getBounds());
-  if (IITC.utils.isSmartphone()) window.show('map');
+  if (IITC.utils.isSmartphone()) IITC.panes.show('map');
 };
 
 /**

@@ -63,7 +63,7 @@ IITC.search.doSearch = function (term, confirmed) {
 
   if (searchTerm === '') return;
 
-  if (window.useAppPanes()) window.show('info');
+  if (window.useAppPanes()) IITC.panes.show('info');
 
   IITC.popover.close();
 

@@ -253,7 +253,7 @@ class Query {
     result.layer = this.resultLayer(result);
 
     if (result.layer) window.map.addLayer(result.layer);
-    if (IITC.utils.isSmartphone()) window.show('map');
+    if (IITC.utils.isSmartphone()) IITC.panes.show('map');
   }
 
   /**

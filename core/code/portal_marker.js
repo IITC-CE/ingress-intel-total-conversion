@@ -25,7 +25,7 @@ function handler_portal_contextmenu(e) {
   IITC.portal.display.select(e.target.options.guid, e.type);
   IITC.portal.display.renderDetails(e.target.options.guid);
   if (IITC.utils.isSmartphone()) {
-    window.show('info');
+    IITC.panes.show('info');
   } else {
     const scrollwrapper = document.getElementById('scrollwrapper');
     if (!IITC.utils._isVisible(scrollwrapper)) {
