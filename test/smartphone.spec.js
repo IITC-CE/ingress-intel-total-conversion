@@ -6,6 +6,7 @@ import sinon from 'sinon';
 /* eslint-disable no-unused-expressions */
 
 await import('../core/code/utils.js');
+await import('../core/code/panes.js');
 await import('../core/code/smartphone.js');
 
 function buildDom() {
@@ -40,7 +41,7 @@ describe('smartphone boot hooks', () => {
   });
 
   it('publishes no API of its own', () => {
-    sinon.stub(window, 'show');
+    sinon.stub(IITC.panes, 'show');
     IITC.smartphone._runBeforeBoot();
 
     expect(Object.keys(IITC.smartphone)).to.deep.equal(['_runBeforeBoot', '_runAfterBoot']);
@@ -51,7 +52,7 @@ describe('smartphone boot hooks', () => {
 
   it('leaves everything alone on a desktop browser', () => {
     IITC.utils.isSmartphone.returns(false);
-    const show = sinon.stub(window, 'show');
+    const show = sinon.stub(IITC.panes, 'show');
 
     IITC.smartphone._runBeforeBoot();
     IITC.smartphone._runAfterBoot();
@@ -63,7 +64,7 @@ describe('smartphone boot hooks', () => {
   });
 
   it('exposes the pane buttons on window.smartphone as clickable elements', () => {
-    sinon.stub(window, 'show');
+    sinon.stub(IITC.panes, 'show');
     IITC.smartphone._runBeforeBoot();
 
     expect(window.smartphone).to.be.ok;
@@ -107,7 +108,7 @@ describe('smartphone boot hooks', () => {
     });
 
     it('opens the matching pane when clicked', () => {
-      const show = sinon.stub(window, 'show');
+      const show = sinon.stub(IITC.panes, 'show');
       IITC.smartphone._runBeforeBoot();
 
       window.smartphone.mapButton.click();
@@ -119,7 +120,7 @@ describe('smartphone boot hooks', () => {
   });
 
   it('opens the map pane after boot', () => {
-    const show = sinon.stub(window, 'show');
+    const show = sinon.stub(IITC.panes, 'show');
 
     IITC.smartphone._runAfterBoot();
 

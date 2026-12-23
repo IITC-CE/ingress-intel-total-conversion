@@ -11,6 +11,7 @@ await import('../core/code/comm.js');
 await import('../core/code/statusbar.js');
 await import('../core/code/chat.js');
 await import('../core/code/chat_refresh.js');
+await import('../core/code/panes.js');
 
 const chat = window.chat;
 
@@ -342,7 +343,7 @@ describe('chat.chooser', () => {
     document.body.innerHTML = '<a id="tab" data-channel="faction"></a>';
     sinon.stub(IITC.utils, 'isSmartphone').returns(true);
     sinon.stub(window, 'useAppPanes').returns(false);
-    const show = sinon.stub(window, 'show');
+    const show = sinon.stub(IITC.panes, 'show');
 
     chat.chooser({ target: document.getElementById('tab') });
 
