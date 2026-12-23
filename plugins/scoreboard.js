@@ -137,7 +137,7 @@ function makeTable(portals, linksCount, fieldsCount) {
   return html;
 }
 
-function displayScoreboard() {
+function createScoreboard() {
   function toArr(entities) {
     return Object.keys(entities).map(function (guid) {
       return entities[guid];
@@ -158,29 +158,26 @@ function displayScoreboard() {
     html += '<p class="disclaimer"><b>Zoom in for a more accurate scoreboard!</b></p>';
   }
 
-  html = '<div id="scoreboard">' + html + '</div>';
-  if (window.useAppPanes()) {
-    $(html).addClass('mobile').appendTo(document.body);
-  } else {
-    window.dialog({
-      html: html,
-      width: 'auto',
-      dialogClass: 'ui-dialog-scoreboard',
-      title: 'Scoreboard',
-      id: 'Scoreboard',
-    });
-  }
+  return $('<div id="scoreboard">').append(html);
+}
+
+function displayScoreboard() {
+  window.dialog({
+    html: createScoreboard(),
+    width: 'auto',
+    dialogClass: 'ui-dialog-scoreboard',
+    title: 'Scoreboard',
+    id: 'Scoreboard',
+  });
 }
 
 function setup() {
   if (window.useAppPanes()) {
-    window.app.addPane('plugin-Scoreboard', 'Scoreboard', 'scoreboard');
-    IITC.hooks.on('paneChanged', function (pane) {
-      if (pane === 'plugin-Scoreboard') {
-        displayScoreboard();
-      } else {
-        $('#scoreboard').remove();
-      }
+    IITC.panes.add({
+      id: 'plugin-Scoreboard',
+      label: 'Scoreboard',
+      icon: 'scoreboard',
+      render: createScoreboard,
     });
   } else {
     IITC.toolbox.addButton({
@@ -200,7 +197,6 @@ function setup() {
     #scoreboard col.res { background-color: #005684; }\
     #scoreboard col.mac { background-color: #7f3333; }\
     #scoreboard .disclaimer { margin-top: 10px; color: yellow; }\
-    #scoreboard.mobile { position: absolute; top: 0; width: 100%; }\
     '
     )
     .appendTo('head');
