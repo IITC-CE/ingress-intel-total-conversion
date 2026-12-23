@@ -477,12 +477,3 @@ body.smartphone .iitc-options .iitc-options-back {
     outline: 3px solid rgb(255 206 0 / 0.22);
   }
 }
-
-.iitc-options-pane {
-  position: fixed;
-  inset: 0;
-  z-index: 3001;
-  box-sizing: border-box;
-  padding: var(--safe-area-inset-top) var(--safe-area-inset-right) var(--safe-area-inset-bottom) var(--safe-area-inset-left);
-  background: var(--color-bg);
-}
