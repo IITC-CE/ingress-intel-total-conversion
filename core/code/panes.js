@@ -159,6 +159,8 @@ IITC.panes.hideAll = () => {
  * A menu item can also work as a button that opens no pane. Then `render` does the action,
  * calls `IITC.panes.show('map')` to go back to the map, and returns nothing.
  *
+ * This replaces a direct call of `app.addPane` with a `paneChanged` handler. That way still works, but it is deprecated for plugins.
+ *
  * @memberof IITC.panes
  * @param {Object} pane
  * @param {string} pane.id - Unique ID of the pane, for `IITC.panes.show` and the `paneChanged` hook.
