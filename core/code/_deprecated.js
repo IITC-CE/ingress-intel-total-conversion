@@ -460,6 +460,8 @@ window.startRefreshTimeout = (override) => {
 
 /**
  * Sends a request to the Intel API, and calls the callbacks with the arguments of a jQuery AJAX request
+ * The inventory requests `getInventory` with `{ lastQueryTimestamp: 0 }` and `getHasActiveSubscription`
+ * use the cache of {@link IITC.inventory}
  *
  * @deprecated use `IITC.requests.post(action, data)` instead, it returns a Promise
  * @function postAjax
@@ -479,8 +481,11 @@ window.postAjax = (action, data, successCallback, errorCallback) => {
     abort: () => controller.abort(),
   };
   const blocked = IITC.requests._blocked;
+  const options = { signal: controller.signal };
 
-  IITC.requests._postWithResponse(action, data, { signal: controller.signal }).then(
+  // inventory requests share the cache of IITC.inventory, unless a prompt blocks all requests
+  const answer = (!blocked && IITC.inventory._postWithResponse(action, data, options)) || IITC.requests._postWithResponse(action, data, options);
+  answer.then(
     (response) => {
       request.status = response.status;
       // as jQuery, the text status stands in for a status text the response does not have

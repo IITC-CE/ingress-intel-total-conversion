@@ -7,6 +7,7 @@ import sinon from 'sinon';
 
 await import('../core/code/utils.js');
 await import('../core/code/_deprecated.js');
+await import('../core/code/inventory.js');
 
 // the modules add window aliases
 // keep them here and put them on window only while these specs run
