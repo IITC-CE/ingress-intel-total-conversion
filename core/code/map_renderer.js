@@ -503,6 +503,9 @@ IITC.map.Renderer.prototype.createPortalEntity = function (ent, details) {
  * @param {Array} ent - An array representing the game entity.
  */
 IITC.map.Renderer.prototype.createFieldEntity = function (ent) {
+  // every tile a field crosses sends it again: a copy already handled in this pass brings nothing new
+  if (this.seenFieldsGuid[ent[0]] && window.fields[ent[0]]?.options.timestamp >= ent[1]) return;
+
   this.seenFieldsGuid[ent[0]] = true; // flag we've seen it
 
   const data = {
@@ -572,6 +575,9 @@ IITC.map.Renderer.prototype.createLinkEntity = function (ent) {
   // these faked links are sent along with the real portal links, causing duplicates
   // the faked ones all have longer GUIDs, based on the field GUID (with _ab, _ac, _bc appended)
   if (FAKED_LINK_GUID_REGEX.test(ent[0])) return;
+
+  // every tile a link crosses sends it again: a copy already handled in this pass brings nothing new
+  if (this.seenLinksGuid[ent[0]] && window.links[ent[0]]?.options.timestamp >= ent[1]) return;
 
   this.seenLinksGuid[ent[0]] = true; // flag we've seen it
 

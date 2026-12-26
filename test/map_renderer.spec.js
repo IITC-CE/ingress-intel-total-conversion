@@ -195,3 +195,112 @@ describe('IITC.map.Renderer.placeOnWorldCopy', () => {
     expect(l.setLatLngs.called).to.be.false;
   });
 });
+
+describe('IITC.map.Renderer entities sent by several tiles', () => {
+  const map = globalThis.window.map;
+  let renderer;
+  let polylines;
+  let polygons;
+  let placeholders;
+  let savedFilters;
+
+  // a drawn shape, as L.geodesicPolyline and L.geodesicPolygon return it
+  const shape = (latlngs, options) => ({ options, addTo: () => {}, remove: () => {} });
+
+  const link = (guid, timestamp, team, from, to) => [guid, timestamp, ['e', team, from, 0, 0, to, 1000000, 1000000]];
+  const field = (guid, timestamp, team, corners) => [guid, timestamp, ['r', team, corners.map((corner, i) => [corner, i * 1000000, i * 1000000])]];
+
+  const startPass = () => {
+    renderer.startRenderPass({ pad: () => ({}) });
+  };
+
+  beforeEach(() => {
+    sinon.stub(map, 'on');
+    sinon.replace(
+      L,
+      'LatLng',
+      class {
+        constructor(lat, lng) {
+          this.lat = lat;
+          this.lng = lng;
+        }
+      }
+    );
+    polylines = 0;
+    polygons = 0;
+    L.geodesicPolyline = (latlngs, options) => (polylines++, shape(latlngs, options));
+    L.geodesicPolygon = (latlngs, options) => (polygons++, shape(latlngs, options));
+    savedFilters = IITC.filters;
+    IITC.filters = { filterLink: () => false, filterField: () => false };
+
+    globalThis.window.portals = {};
+    globalThis.window.links = {};
+    globalThis.window.fields = {};
+
+    renderer = new IITC.map.Renderer();
+    sinon.stub(renderer, 'clearPortalsOutsideBounds');
+    sinon.stub(renderer, 'clearLinksOutsideBounds');
+    sinon.stub(renderer, 'clearFieldsOutsideBounds');
+    sinon.stub(renderer, 'rescalePortalMarkers');
+    // a placeholder ends in createPortalEntity, which marks the portal seen and keeps it in window.portals
+    placeholders = [];
+    sinon.stub(renderer, 'createPortalEntity').callsFake(function (ent) {
+      placeholders.push(`${ent[0]}|${ent[2][1]}|${ent[1]}`);
+      this.seenPortalsGuid[ent[0]] = true;
+      window.portals[ent[0]] = { options: { guid: ent[0] } };
+    });
+
+    startPass();
+  });
+
+  afterEach(() => {
+    sinon.restore();
+    delete L.geodesicPolyline;
+    delete L.geodesicPolygon;
+    IITC.filters = savedFilters;
+    delete globalThis.window.portals;
+    delete globalThis.window.links;
+    delete globalThis.window.fields;
+  });
+
+  it('draws a link sent by three tiles once and makes its two ends once', () => {
+    const l = link('l1', 100, 'E', 'a', 'b');
+
+    renderer.processGameEntities([l, l, l], 'extended');
+
+    expect(polylines).to.equal(1);
+    expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100']);
+  });
+
+  it('draws a field sent by two tiles once and makes its three corners once', () => {
+    const f = field('f1', 100, 'R', ['a', 'b', 'c']);
+
+    renderer.processGameEntities([f, f], 'extended');
+
+    expect(polygons).to.equal(1);
+    expect(placeholders).to.deep.equal(['a|R|0', 'b|R|0', 'c|R|0']);
+  });
+
+  it('still replaces a link when a later tile sends newer data in the same pass', () => {
+    renderer.processGameEntities([link('l1', 100, 'E', 'a', 'b')], 'extended');
+    renderer.processGameEntities([link('l1', 200, 'E', 'a', 'b')], 'extended');
+
+    expect(polylines).to.equal(2);
+    expect(window.links.l1.options.timestamp).to.equal(200);
+    // newer link data may turn its ends to the link's team
+    expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100', 'a|E|200', 'b|E|200']);
+  });
+
+  it('handles every link again in the next pass, so their portals count as seen', () => {
+    const l = link('l1', 100, 'E', 'a', 'b');
+    renderer.processGameEntities([l, l], 'extended');
+
+    startPass();
+    renderer.processGameEntities([l, l], 'extended');
+
+    expect(polylines).to.equal(1);
+    expect(placeholders).to.deep.equal(['a|E|100', 'b|E|100', 'a|E|100', 'b|E|100']);
+    expect(renderer.seenLinksGuid.l1).to.be.true;
+    expect(renderer.seenPortalsGuid).to.include({ a: true, b: true });
+  });
+});
