@@ -49,6 +49,7 @@
  *                         Parameters are guid, success, details.
  * - `paneChanged`: Called when the current pane has changed. On desktop, this changes the current chat pane;
  *                  on mobile, it also switches between map, info, and other panes defined by plugins.
+ *                  A plugin needs no handler to show and hide a pane added with `IITC.panes.add`.
  * - `baseLayerChanged`: Called when the active base map layer changes, and once on initial load.
  *                       Provides `{ name, layer, isDark }`, where `isDark` tells whether the map is dark-themed.
  * - `artifactsUpdated`: Called when the set of artifacts (including targets) has changed.

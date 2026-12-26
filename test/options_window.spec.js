@@ -13,6 +13,7 @@ await import('../core/code/options.js');
 await import('../core/code/options_general.js');
 await import('../core/code/options_render.js');
 await import('../core/code/options_window.js');
+await import('../core/code/panes.js');
 
 const options = IITC.options;
 const view = options._view;
@@ -30,6 +31,7 @@ describe('options window', () => {
   let dialogs;
   let replaced;
   let replacedUtils;
+  let replacedPane;
 
   before(() => {
     options.register('about', { title: 'About IITC', blocks: [{ type: 'text', text: 'Version 1' }] });
@@ -48,7 +50,8 @@ describe('options window', () => {
   beforeEach(() => {
     localStorage.clear();
     dialogs = [];
-    replaced = { dialog: window.dialog, runHooks: window.runHooks, show: window.show, currentPane: window.currentPane };
+    replaced = { dialog: window.dialog, runHooks: window.runHooks };
+    replacedPane = IITC.panes.current;
     window.runHooks = realRunHooks;
     replacedUtils = IITC.utils;
     IITC.utils = { ...IITC.utils, isSmartphone: () => false };
@@ -75,6 +78,7 @@ describe('options window', () => {
     Object.assign(window, replaced);
     IITC.utils = replacedUtils;
     sinon.restore();
+    IITC.panes.current = replacedPane;
   });
 
   // the pages and options of this spec leave the process shared with the other specs
@@ -622,17 +626,17 @@ describe('options window', () => {
   describe('on a smartphone', () => {
     beforeEach(() => {
       IITC.utils.isSmartphone = () => true;
-      window.show = sinon.spy((pane) => {
-        window.currentPane = pane;
+      sinon.stub(IITC.panes, 'show').callsFake((pane) => {
+        IITC.panes.current = pane;
       });
     });
 
     it('opens the window as a dialog over the map, coming from another pane', () => {
-      window.currentPane = 'info';
+      IITC.panes.current = 'info';
 
       options.open('window-zeta');
 
-      expect(window.show.calledOnceWith('map')).to.be.true;
+      expect(IITC.panes.show.calledOnceWith('map')).to.be.true;
       expect(dialogs).to.have.lengthOf(1);
       expect(view.root.dataset.view).to.equal('page');
     });
@@ -657,11 +661,11 @@ describe('options window', () => {
     });
 
     it('stays on the map when it is shown already', () => {
-      window.currentPane = 'map';
+      IITC.panes.current = 'map';
 
       options.open();
 
-      expect(window.show.called).to.be.false;
+      expect(IITC.panes.show.called).to.be.false;
       expect(dialogs).to.have.lengthOf(1);
     });
   });
@@ -670,6 +674,7 @@ describe('options window', () => {
     let replacedToolbox;
     let replacedGlobals;
     let panes;
+    let show;
     let controls;
 
     const withPanes = (supported) => {
@@ -678,7 +683,7 @@ describe('options window', () => {
 
     beforeEach(() => {
       replacedToolbox = IITC.toolbox;
-      replacedGlobals = { L: globalThis.L, useAppPanes: window.useAppPanes, app: window.app, currentPane: window.currentPane };
+      replacedGlobals = { L: globalThis.L, useAppPanes: window.useAppPanes };
       const buttons = {};
       IITC.toolbox = {
         buttons,
@@ -708,25 +713,19 @@ describe('options window', () => {
             },
         },
       };
-      panes = sinon.spy();
-      window.app = { addPane: panes };
-      // a pane is current once it is shown, and the app is told through the hook
-      window.currentPane = 'map';
-      window.show = sinon.spy((id) => {
-        window.currentPane = id;
-        window.runHooks('paneChanged', id);
+      panes = sinon.stub(IITC.panes, 'add').returns(true);
+      show = sinon.stub(IITC.panes, 'show').callsFake((id) => {
+        IITC.panes.current = id;
       });
+      IITC.panes.current = 'map';
       view.paneAdded = false;
     });
 
     afterEach(() => {
       options.reset('iitc.optionsPane');
-      view.pane?.remove();
-      view.pane = null;
       IITC.toolbox = replacedToolbox;
       globalThis.L = replacedGlobals.L;
       window.useAppPanes = replacedGlobals.useAppPanes;
-      window.app = replacedGlobals.app;
       view.mapButton?.remove();
       view.mapButton = null;
       view.paneAdded = false;
@@ -741,7 +740,7 @@ describe('options window', () => {
       expect(controls).to.have.lengthOf(0);
       expect(panes.called).to.be.false;
       IITC.toolbox.buttons['options-toolbox-link'].action();
-      expect(window.show.called).to.be.false;
+      expect(show.called).to.be.false;
       expect(dialogs).to.have.lengthOf(1);
     });
 
@@ -791,7 +790,7 @@ describe('options window', () => {
       withPanes(true);
       options._setupWindow();
 
-      expect(panes.calledOnceWithExactly('options', 'Options', 'tune')).to.be.true;
+      expect(panes.calledOnceWith(sinon.match({ id: 'options', label: 'Options', icon: 'tune' }))).to.be.true;
       expect(controls).to.have.lengthOf(0);
     });
 
@@ -820,60 +819,108 @@ describe('options window', () => {
       expect(panes.calledOnce).to.be.true;
     });
 
-    it('fills the pane with the window when the pane is shown, without a dialog or a trip to the map', () => {
-      withPanes(true);
-      IITC.utils.isSmartphone = () => true;
+    it('opens the window over the map where there are no panes', () => {
+      withPanes(false);
 
-      window.show('options');
+      expect(options.open()).to.be.true;
+
+      expect(show.called).to.be.false;
+      expect(dialogs).to.have.lengthOf(1);
+    });
+  });
+
+  describe('in the pane of an app', () => {
+    let replacedGlobals;
+    const pane = () => document.querySelector('.iitc-pane');
+
+    before(() => {
+      // what showing a pane touches, when no other spec has loaded it
+      IITC.chat ??= {};
+      IITC.chat.getChannelDesc ??= () => null;
+      IITC.popover ??= {};
+      IITC.popover.close ??= () => {};
+      IITC.statusbar ??= {};
+      IITC.statusbar.show ??= () => {};
+      IITC.statusbar.hide ??= () => {};
+    });
+
+    beforeEach(() => {
+      replacedGlobals = { useAppPanes: window.useAppPanes, app: window.app };
+      window.useAppPanes = () => true;
+      window.app = { addPane() {} };
+      IITC.utils.isSmartphone = () => true;
+      document.body.insertAdjacentHTML('beforeend', '<div id="map"></div>');
+      IITC.panes.show('map');
+      // adds the pane for the first test, and it stays for the next ones
+      options._setupWindow();
+    });
+
+    afterEach(() => {
+      IITC.panes.show('map');
+      document.getElementById('map').remove();
+      Object.assign(window, replacedGlobals);
+    });
+
+    it('fills the pane with the window, without a dialog or a trip to the map', () => {
+      IITC.panes.show('options');
 
       expect(dialogs).to.have.lengthOf(0);
-      expect(view.pane.id).to.equal('iitc-options-pane');
-      expect(view.pane.isConnected).to.be.true;
-      expect(view.pane.contains(view.root)).to.be.true;
-      expect(window.show.calledOnceWithExactly('options')).to.be.true;
+      expect(pane().contains(view.root)).to.be.true;
+      expect(view.root.dataset.view).to.equal('list');
+      expect(IITC.panes.current).to.equal('options');
     });
 
     it('opens a page by showing the pane first', () => {
-      withPanes(true);
-
       expect(options.open('window-alpha')).to.be.true;
 
-      expect(window.show.calledOnceWithExactly('options')).to.be.true;
-      expect(window.currentPane).to.equal('options');
+      expect(IITC.panes.current).to.equal('options');
       expect(view.pageId).to.equal('window-alpha');
       expect(view.root.dataset.view).to.equal('page');
 
       // another page while it is open stays in the pane
+      const { root } = view;
       options.open('window-zeta');
-      expect(window.show.calledOnce).to.be.true;
+      expect(view.root).to.equal(root);
       expect(view.pageId).to.equal('window-zeta');
     });
 
-    it('takes the pane away when another pane is shown', () => {
-      withPanes(true);
-      options.open();
-      const pane = view.pane;
-
-      window.show('info');
-
-      expect(pane.isConnected).to.be.false;
-      expect(view.pane).to.be.null;
-      expect(view.root).to.be.null;
-    });
-
-    it('opens the pane again with the page chosen last', () => {
-      withPanes(true);
+    it('opens the pane again on the list, with the page chosen last', () => {
       options.open('window-alpha');
-      window.show('map');
+      IITC.panes.show('map');
+      expect(view.root).to.be.null;
 
-      window.show('options');
+      IITC.panes.show('options');
 
       expect(view.pageId).to.equal('window-alpha');
-      expect(view.pane.isConnected).to.be.true;
+      expect(view.root.dataset.view).to.equal('list');
+    });
+
+    it('forgets the page asked for when another pane takes over', () => {
+      const redirect = (pane) => {
+        if (pane === 'options') IITC.panes.show('map');
+      };
+      IITC.hooks.on('paneChanged', redirect);
+      options.open('window-alpha');
+      IITC.hooks.off('paneChanged', redirect);
+
+      IITC.panes.show('options');
+
+      expect(view.root.dataset.view).to.equal('list');
+    });
+
+    it('opens in the pane again after its content was hidden', () => {
+      options.open();
+      IITC.panes.hideAll();
+
+      options.open('window-alpha');
+
+      expect(dialogs).to.have.lengthOf(0);
+      expect(pane().contains(view.root)).to.be.true;
+      expect(view.pageId).to.equal('window-alpha');
     });
 
     it('gives the pane the place of a dialog left open', () => {
-      withPanes(false);
+      options.set('iitc.optionsPane', false);
       options.open();
       const dialog = view.dialog;
       // closes as the dialog does
@@ -882,32 +929,12 @@ describe('options window', () => {
         view.root.remove();
         dialog.options.closeCallback();
       });
-      withPanes(true);
+      options.reset('iitc.optionsPane');
 
-      window.show('options');
-
-      expect(dialog.dialog.calledWith('close')).to.be.true;
-      expect(view.pane.isConnected).to.be.true;
-    });
-
-    it('leaves a window over the map alone when a pane is shown', () => {
-      withPanes(false);
       options.open();
 
-      window.show('info');
-
-      expect(view.dialog.dialog.calledWith('close')).to.be.false;
-      expect(view.pane).to.be.null;
-    });
-
-    it('opens the window over the map where there are no panes', () => {
-      withPanes(false);
-
-      expect(options.open()).to.be.true;
-
-      expect(window.show.called).to.be.false;
-      expect(dialogs).to.have.lengthOf(1);
-      expect(view.pane).to.be.null;
+      expect(dialog.dialog.calledWith('close')).to.be.true;
+      expect(pane().contains(view.root)).to.be.true;
     });
   });
 });

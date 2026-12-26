@@ -11,6 +11,7 @@ await import('../core/code/comm.js');
 await import('../core/code/statusbar.js');
 await import('../core/code/chat.js');
 await import('../core/code/chat_refresh.js');
+await import('../core/code/panes.js');
 
 const chat = window.chat;
 
@@ -249,6 +250,16 @@ describe('chat.setupTabs / chooseTab', () => {
     expect(document.querySelector('#chatinput mark').textContent).to.equal('tell faction:');
     expect(document.querySelector("#chatcontrols a[data-channel='faction']").classList.contains('active')).to.be.true;
   });
+
+  it('chooseTab leaves only the class of the new channel on the input when a pane was shown in between', () => {
+    chat.chooseTab('all');
+    // IITC.panes marks the tab of the map pane
+    document.querySelector('#chatcontrols .active').classList.remove('active');
+
+    chat.chooseTab('faction');
+
+    expect(document.getElementById('chatinput').className).to.equal('faction');
+  });
 });
 
 describe('chat.request', () => {
@@ -342,7 +353,7 @@ describe('chat.chooser', () => {
     document.body.innerHTML = '<a id="tab" data-channel="faction"></a>';
     sinon.stub(IITC.utils, 'isSmartphone').returns(true);
     sinon.stub(window, 'useAppPanes').returns(false);
-    const show = sinon.stub(window, 'show');
+    const show = sinon.stub(IITC.panes, 'show');
 
     chat.chooser({ target: document.getElementById('tab') });
 

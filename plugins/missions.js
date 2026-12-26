@@ -206,7 +206,7 @@ window.plugin.missions = {
         'click',
         function () {
           me.zoomToMission(mission);
-          window.show('map');
+          IITC.panes.show('map');
         },
         false
       );
@@ -240,7 +240,7 @@ window.plugin.missions = {
       tabs.tabs('refresh');
       tabs.tabs('option', 'active', -1);
       if (IITC.utils.isSmartphone()) {
-        window.show('plugin-missions');
+        IITC.panes.show('plugin-missions');
       }
     } else {
       window
@@ -729,7 +729,7 @@ window.plugin.missions = {
         'click',
         function (ev) {
           if (IITC.utils.isSmartphone()) {
-            window.show('map');
+            IITC.panes.show('map');
           }
           IITC.portal.selectByLatLng(lat, lng);
           ev.preventDefault();
@@ -741,7 +741,7 @@ window.plugin.missions = {
         'dblclick',
         function (ev) {
           if (IITC.utils.isSmartphone()) {
-            window.show('map');
+            IITC.panes.show('map');
           }
           IITC.portal.zoomToAndShow(waypoint.portal.guid, [lat, lng]);
           ev.preventDefault();
@@ -1140,14 +1140,6 @@ window.plugin.missions = {
     }
   },
 
-  onPaneChanged: function (pane) {
-    if (pane === 'plugin-missions') {
-      document.body.appendChild(this.mobilePane);
-    } else if (this.mobilePane.parentNode) {
-      this.mobilePane.parentNode.removeChild(this.mobilePane);
-    }
-  },
-
   onMoveEnd: function () {
     // When autorefresh is enabled (currently always)
     // and not showing mission list of one portal
@@ -1290,8 +1282,12 @@ window.plugin.missions = {
         onEnd: () => $(this.tabs).tabs('refresh'),
       });
 
-      window.app.addPane('plugin-missions', 'Missions', 'route');
-      IITC.hooks.on('paneChanged', this.onPaneChanged.bind(this));
+      IITC.panes.add({
+        id: 'plugin-missions',
+        label: 'Missions',
+        icon: 'route',
+        render: () => this.mobilePane,
+      });
     }
 
     // window.addPortalHighlighter('Mission start point', this.highlight.bind(this));

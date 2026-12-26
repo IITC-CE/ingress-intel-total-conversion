@@ -29,7 +29,6 @@ const view = {
   dialog: null,
   pageId: undefined,
   query: '',
-  pane: null,
   paneAdded: false,
   mapButton: null,
 };
@@ -244,16 +243,17 @@ const openDialog = (showPage) => {
   if (IITC.utils.isSmartphone() && document.activeElement === search) search.blur();
 };
 
-// no close button: the app leaves the pane by showing another
-const openPane = (showPage) => {
-  view.pane = el('div', { id: 'iitc-options-pane', className: 'iitc-options-pane' }, build(showPage));
-  document.body.append(view.pane);
-};
+// the page open() asks for while it switches to the pane
+let panePageId;
 
-const closePane = () => {
-  view.pane?.remove();
-  view.pane = null;
-  view.root = null;
+// no close button: the app leaves the pane by showing another
+const renderPane = () => {
+  // a dialog left open from before the pane was chosen gives way to it
+  view.dialog?.dialog?.('close');
+  view.pageId = panePageId ?? currentPage();
+  const root = build(panePageId !== undefined);
+  root.classList.add('iitc-options-pane');
+  return root;
 };
 
 const display = (pageId) => {
@@ -265,18 +265,11 @@ const display = (pageId) => {
   } else {
     // a wide window always shows a page next to the list
     view.pageId = pageId ?? currentPage();
-    if (window.currentPane === PANE_ID) {
-      openPane(showPage);
-      return;
-    }
     // on a smartphone the dialog shows over the map pane
-    if (IITC.utils.isSmartphone() && window.currentPane !== 'map') window.show('map');
+    if (IITC.utils.isSmartphone() && IITC.panes.current !== 'map') IITC.panes.show('map');
     openDialog(showPage);
   }
 };
-
-// the page open() asked for before it switched to the pane
-let paneRequest;
 
 const entry = () => {
   if (!window.useAppPanes()) return 'button';
@@ -306,10 +299,11 @@ const open = (pageId) => {
     log.warn(`options: no page "${pageId}" to open`);
     return false;
   }
-  if (entry() === 'pane' && window.currentPane !== PANE_ID) {
+  if (entry() === 'pane' && !(isOpen() && IITC.panes.current === PANE_ID)) {
     // the window opens when the pane is shown
-    paneRequest = { pageId };
-    window.show(PANE_ID);
+    panePageId = pageId;
+    IITC.panes.show(PANE_ID);
+    panePageId = undefined;
     return true;
   }
   display(pageId);
@@ -493,8 +487,15 @@ const updateEntry = () => {
   }
   setMapButton(mode === 'button');
   if (mode === 'pane' && !view.paneAdded) {
-    window.app.addPane(PANE_ID, 'Options', 'tune');
-    view.paneAdded = true;
+    view.paneAdded = IITC.panes.add({
+      id: PANE_ID,
+      label: 'Options',
+      icon: 'tune',
+      render: renderPane,
+      onHide: () => {
+        view.root = null;
+      },
+    });
   }
 };
 
@@ -505,17 +506,6 @@ IITC.hooks.on('optionChanged', (event) => {
   onOptionChanged(event);
   if (event.key === 'iitc.toolboxShortcuts') Object.keys(IITC.options._pages).forEach(updateShortcut);
   if (event.key === 'iitc.optionsPane') updateEntry();
-});
-IITC.hooks.on('paneChanged', (pane) => {
-  if (pane === PANE_ID) {
-    const request = paneRequest;
-    paneRequest = undefined;
-    // a dialog left open from before the pane was chosen gives way to it
-    if (isOpen() && !view.pane) view.dialog?.dialog?.('close');
-    display(request?.pageId);
-  } else if (view.pane) {
-    closePane();
-  }
 });
 IITC.hooks.on('optionsPageRegistered', (event) => {
   onPageRegistered(event);

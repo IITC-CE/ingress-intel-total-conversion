@@ -180,7 +180,7 @@ describe('bookmarks map button', () => {
   let replaced;
 
   beforeEach(() => {
-    replaced = { L: globalThis.L, map: window.map, statusBox: bookmarks.statusBox };
+    replaced = { L: globalThis.L, map: window.map, statusBox: bookmarks.statusBox, box: bookmarks.box };
     globalThis.L = {
       ...replaced.L,
       DomUtil: {
@@ -207,6 +207,7 @@ describe('bookmarks map button', () => {
       },
     };
     document.body.innerHTML = '<div id="bookmarksBox"><a id="bookmarksMin"></a></div>';
+    bookmarks.box = document.getElementById('bookmarksBox');
     bookmarks.statusBox = { show: 1, page: 0, pos: { x: 100, y: 100 } };
     sinon.stub(bookmarks, 'saveStorageBox');
   });
@@ -215,6 +216,7 @@ describe('bookmarks map button', () => {
     globalThis.L = replaced.L;
     window.map = replaced.map;
     bookmarks.statusBox = replaced.statusBox;
+    bookmarks.box = replaced.box;
     delete bookmarks.boxButton;
     sinon.restore();
   });
@@ -249,6 +251,66 @@ describe('bookmarks map button', () => {
     expect(container.style.display).to.equal('none');
     expect(container.querySelector('a').accessKey).to.equal('');
     expect(document.getElementById('bookmarksMin').accessKey).to.equal('v');
+  });
+});
+
+describe('bookmarks lists', () => {
+  let replaced;
+  let replacedRefresh;
+
+  const ids = (folders) => Object.fromEntries(Object.entries(folders).map(([id, folder]) => [id, Object.keys(folder.bkmrk)]));
+
+  beforeEach(() => {
+    replaced = { box: bookmarks.box, currentProject: bookmarks.currentProject };
+    replacedRefresh = options.refresh;
+    options.refresh = () => {};
+    sinon.stub(console, 'log');
+    localStorage.clear();
+    bookmarks.setupContent();
+    bookmarks.box = $(bookmarks.htmlBkmrksBox)[0];
+    const bookmark = (guid) => ({ guid, latlng: '1,2', label: guid });
+    bookmarks.currentProject = {
+      maps: bookmarks.emptyList(),
+      portals: {
+        f1: { label: 'Farm', state: 1, bkmrk: { b1: bookmark('guid1'), b2: bookmark('guid2') } },
+        f2: { label: 'Home', state: 1, bkmrk: {} },
+        idOthers: { label: 'Others', state: 1, bkmrk: { b3: bookmark('guid3') } },
+      },
+    };
+    bookmarks.saveStorage();
+    bookmarks.loadList('portals');
+  });
+
+  afterEach(() => {
+    Object.assign(bookmarks, replaced);
+    options.refresh = replacedRefresh;
+    localStorage.clear();
+    sinon.restore();
+  });
+
+  it('draws the lists when the pane opens, with the changes made while it was closed', () => {
+    sinon.stub(bookmarks, 'makeListsSortable');
+    const drawn = () => [...bookmarks.box.querySelectorAll('.bkmrk')].map((item) => item.id);
+    expect(drawn()).to.deep.equal(['b1', 'b2', 'b3']);
+
+    delete bookmarks.currentProject.portals.f1.bkmrk.b2;
+    bookmarks.saveStorage();
+    bookmarks.refreshBkmrks();
+    expect(drawn()).to.deep.equal(['b1', 'b2', 'b3']);
+
+    expect(bookmarks.renderPane()).to.equal(bookmarks.box);
+    expect(drawn()).to.deep.equal(['b1', 'b3']);
+  });
+
+  it('saves the new order also when the box is not on the page', () => {
+    const list = bookmarks.box.querySelector('#bkmrk_portals');
+    list.querySelector('#f2').after(list.querySelector('#f1'));
+    bookmarks.sortFolder('bkmrk_portals');
+    expect(Object.keys(bookmarks.currentProject.portals)).to.deep.equal(['f2', 'f1', 'idOthers']);
+
+    list.querySelector('#f2 ul').append(list.querySelector('#b1'));
+    bookmarks.sortBookmark('bkmrk_portals');
+    expect(ids(bookmarks.currentProject.portals)).to.deep.equal({ f2: ['b1'], f1: ['b2'], idOthers: ['b3'] });
   });
 });
 
